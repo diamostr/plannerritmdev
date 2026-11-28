@@ -177,3 +177,94 @@ input[type=range]{accent-color:rgb(var(--primary))}
 .timer-ears::before,.timer-ears::after{content:"";position:absolute;top:-30px;width:96px;height:96px;background:radial-gradient(circle at 50% 72%, #FFB3C9 0 30%, #fff 31%);clip-path:polygon(50% 0,100% 100%,0 100%);filter:drop-shadow(0 0 0 #000);z-index:-1}
 .timer-ears::before{left:40px;transform:rotate(-20deg)}.timer-ears::after{right:40px;transform:rotate(20deg)}
 .timer-ears{isolation:isolate}
+
+/* ---------- «Бирюза» (in the spirit of a jewellery house) and «Old Money» ---------- */
+@font-face{font-family:'Cormorant Garamond';font-weight:400;font-style:normal;src:url(fonts/cormorant-garamond-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Cormorant Garamond';font-weight:400;font-style:normal;src:url(fonts/cormorant-garamond-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Cormorant Garamond';font-weight:400;font-style:italic;src:url(fonts/cormorant-garamond-cyrillic-400-italic.woff2) format('woff2');unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Cormorant Garamond';font-weight:400;font-style:italic;src:url(fonts/cormorant-garamond-latin-400-italic.woff2) format('woff2')}
+@font-face{font-family:'Cormorant Garamond';font-weight:500;font-style:normal;src:url(fonts/cormorant-garamond-cyrillic-500-normal.woff2) format('woff2');unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Cormorant Garamond';font-weight:500;font-style:normal;src:url(fonts/cormorant-garamond-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Cormorant Garamond';font-weight:500;font-style:italic;src:url(fonts/cormorant-garamond-cyrillic-500-italic.woff2) format('woff2');unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Cormorant Garamond';font-weight:500;font-style:italic;src:url(fonts/cormorant-garamond-latin-500-italic.woff2) format('woff2')}
+@font-face{font-family:'Cormorant Garamond';font-weight:600;font-style:normal;src:url(fonts/cormorant-garamond-cyrillic-600-normal.woff2) format('woff2');unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Cormorant Garamond';font-weight:600;font-style:normal;src:url(fonts/cormorant-garamond-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Cormorant Garamond';font-weight:600;font-style:italic;src:url(fonts/cormorant-garamond-cyrillic-600-italic.woff2) format('woff2');unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Cormorant Garamond';font-weight:600;font-style:italic;src:url(fonts/cormorant-garamond-latin-600-italic.woff2) format('woff2')}
+@font-face{font-family:'Playfair Display';font-weight:400;font-style:normal;src:url(fonts/playfair-display-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Playfair Display';font-weight:400;font-style:normal;src:url(fonts/playfair-display-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Playfair Display';font-weight:400;font-style:italic;src:url(fonts/playfair-display-cyrillic-400-italic.woff2) format('woff2');unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Playfair Display';font-weight:400;font-style:italic;src:url(fonts/playfair-display-latin-400-italic.woff2) format('woff2')}
+@font-face{font-family:'Playfair Display';font-weight:500;font-style:normal;src:url(fonts/playfair-display-cyrillic-500-normal.woff2) format('woff2');unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Playfair Display';font-weight:500;font-style:normal;src:url(fonts/playfair-display-latin-500-normal.woff2) format('woff2')}
+@font-face{font-family:'Playfair Display';font-weight:500;font-style:italic;src:url(fonts/playfair-display-cyrillic-500-italic.woff2) format('woff2');unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Playfair Display';font-weight:500;font-style:italic;src:url(fonts/playfair-display-latin-500-italic.woff2) format('woff2')}
+@font-face{font-family:'Playfair Display';font-weight:600;font-style:normal;src:url(fonts/playfair-display-cyrillic-600-normal.woff2) format('woff2');unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Playfair Display';font-weight:600;font-style:normal;src:url(fonts/playfair-display-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Playfair Display';font-weight:600;font-style:italic;src:url(fonts/playfair-display-cyrillic-600-italic.woff2) format('woff2');unicode-range:U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Playfair Display';font-weight:600;font-style:italic;src:url(fonts/playfair-display-latin-600-italic.woff2) format('woff2')}
+.font-serif-om{font-family:'Playfair Display',Georgia,serif;font-weight:500}
+
+.tiffany{
+  --surface:255 255 255; --card:255 255 255; --sidebar:240 250 249; --subtle:243 249 248;
+  --ink:26 26 26; --muted:110 118 120; --outline:176 196 196; --line:225 234 233;
+  --primary:12 140 134; --on-primary:255 255 255; --primary-c:129 216 208; --on-primary-c:10 48 46;
+  color-scheme: light;
+}
+.tiffany body{background:#fff}
+.tiffany .text-h1,.tiffany .text-h2,.tiffany .h-title,.tiffany h1,.tiffany h2{font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;letter-spacing:.01em}
+.tiffany .text-h1{font-size:30px;line-height:34px}
+.tiffany .text-h2,.tiffany .h-title{font-size:22px;line-height:26px}
+.tiffany .h-title::after{content:" ◇";color:rgb(var(--primary-c));font-family:Manrope,sans-serif;font-size:.6em;vertical-align:middle}
+.tiffany .card{border-radius:4px;box-shadow:none;border-color:rgb(var(--line))}
+.tiffany .today-strip{background:linear-gradient(90deg,#E9F8F6,#fff 70%);border-top:3px solid #81D8D0}
+.tiffany .btn-primary{background:#81D8D0;color:#0A302E;border-radius:2px;text-transform:uppercase;letter-spacing:.14em;font-size:11px;font-weight:700}
+.tiffany .btn-primary:hover{background:#1A1A1A;color:#fff;filter:none}
+.tiffany .btn-ghost{border-radius:2px;text-transform:uppercase;letter-spacing:.1em;font-size:11px}
+.tiffany .btn,.tiffany .pill{border-radius:2px}
+.tiffany .pill{letter-spacing:.04em}
+.tiffany .seg{border-radius:2px}.tiffany .seg>button{border-radius:1px;text-transform:uppercase;letter-spacing:.1em;font-size:11px}
+.tiffany .seg>button.on{background:#1A1A1A;color:#fff}
+.tiffany .inp{border-radius:2px;background:#fff}
+.tiffany .menu{border-radius:2px}
+.tiffany .nav-item{border-radius:0;text-transform:uppercase;letter-spacing:.12em;font-size:12px}
+.tiffany .nav-item.on{background:#fff;border-color:transparent;box-shadow:none;border-left:3px solid #81D8D0;padding-left:9px;color:#1A1A1A}
+.tiffany .nav-item.on .ms{color:#0C8C86}
+.tiffany .chk.on{background:#81D8D0;border-color:#81D8D0;color:#0A302E}
+.tiffany .logo-mark{background:#81D8D0;color:#0A302E;border-radius:2px}
+.tiffany #toasts>div{background:#1A1A1A;color:#fff;border-radius:2px}
+.tiffany .focus-bg{background:radial-gradient(1000px 600px at 70% 20%, #DDF4F1, transparent 60%),#fff}
+.tiffany ::selection{background:#81D8D0}
+.tiffany ::-webkit-scrollbar-thumb{background:#CDEDEA}
+.tiffany .t-sage{background:#E3F6F4;color:#0A4A46}
+
+.oldmoney{
+  --surface:245 240 232; --card:251 248 242; --sidebar:236 229 216; --subtle:239 233 222;
+  --ink:43 38 32; --muted:126 112 94; --outline:184 164 128; --line:222 211 191;
+  --primary:47 74 58; --on-primary:245 240 232; --primary-c:226 214 184; --on-primary-c:47 40 25;
+  color-scheme: light;
+}
+.oldmoney body{background-color:rgb(var(--surface));background-image:repeating-linear-gradient(0deg,rgba(120,100,70,.025) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(120,100,70,.02) 0 1px,transparent 1px 4px)}
+.oldmoney .text-h1,.oldmoney .text-h2,.oldmoney .h-title,.oldmoney h1,.oldmoney h2{font-family:'Playfair Display',Georgia,serif;font-weight:500;letter-spacing:0}
+.oldmoney .text-h1{font-size:26px}
+.oldmoney .h-title::before{content:"❧ ";color:#B8955A;font-size:.9em}
+.oldmoney .card{border-radius:3px;border-color:rgb(var(--line));box-shadow:inset 0 0 0 4px rgb(var(--card)),inset 0 0 0 5px rgb(var(--line) / .7)}
+.oldmoney .today-strip{border-top:2px solid #B8955A}
+.oldmoney .btn-primary{background:#2F4A3A;color:#F5F0E8;border:1px solid #B8955A;border-radius:2px;font-family:'Playfair Display',Georgia,serif;font-weight:500;letter-spacing:.06em}
+.oldmoney .btn-primary:hover{background:#243A2D;filter:none}
+.oldmoney .btn-ghost{border-radius:2px;background:transparent;border-color:rgb(var(--outline))}
+.oldmoney .btn,.oldmoney .pill,.oldmoney .inp,.oldmoney .menu,.oldmoney .seg{border-radius:2px}
+.oldmoney .seg>button{border-radius:1px}
+.oldmoney .seg>button.on{background:#2F4A3A;color:#F5F0E8}
+.oldmoney .inp{background:#FFFDF8}
+.oldmoney .nav-item{border-radius:0;font-family:'Playfair Display',Georgia,serif;font-size:15px}
+.oldmoney .nav-item.on{background:transparent;border-color:transparent;box-shadow:none;border-left:2px solid #B8955A;padding-left:10px;color:#2F4A3A;font-weight:500}
+.oldmoney .nav-item.on .ms{color:#B8955A}
+.oldmoney .chk{border-radius:2px}
+.oldmoney .chk.on{background:#2F4A3A;border-color:#2F4A3A;color:#F5F0E8}
+.oldmoney .logo-mark{background:#2F4A3A;color:#E9D9AE;border-radius:50%;box-shadow:inset 0 0 0 2px #2F4A3A,inset 0 0 0 3px #B8955A}
+.oldmoney #toasts>div{background:#2F4A3A;color:#F5F0E8;border:1px solid #B8955A;border-radius:2px}
+.oldmoney .focus-bg{background:radial-gradient(1000px 600px at 70% 20%, #EFE4CC, transparent 60%)}
+.oldmoney ::selection{background:#E2D6B8}
+.oldmoney .t-sage{background:#E3E8DD;color:#2F4A3A}
+.oldmoney .t-sand{background:#F2E7CF;color:#5A4520}

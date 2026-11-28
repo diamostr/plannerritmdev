@@ -2,7 +2,7 @@ import * as S from '../store.js';
 import { esc, today, toMin, nowMin, toHM, greeting, QUOTES, MOODS, ring, plural, addDays, MONTHS_N, WD, parseD, dkey, weekStart, COLOR_HEX } from '../util.js';
 import { act, ic, ui, setUI, projPill, prioFlag, taskModal, eventModal, menu, navigate, toast } from '../ui.js';
 import * as timer from '../timer.js';
-import { weatherCard, locationModal, loadWeather } from '../weather.js';
+import { weatherMini, locationModal, loadWeather } from '../weather.js';
 import { missedDays } from '../reminders.js';
 import { face, missMood, missText, moodFace, isKawaii, bunny } from '../mascot.js';
 
@@ -26,7 +26,7 @@ function scheduleCard(k) {
         <div class="text-label opacity-80">${it.start} – ${it.end}${it.projectId && S.project(it.projectId) ? ' · ' + esc(S.project(it.projectId).name) : ''}</div></div></div>`);
   }
   if (!nowPlaced && items.length) rows.push(`<div class="flex items-center gap-3 py-1"><span class="w-12 text-[12px] font-mono text-now">${toHM(now)}</span><div class="flex-1 h-px bg-now"></div></div>`);
-  return `<div class="card p-6 flex flex-col min-h-[420px]">
+  return `<div class="card p-6 flex flex-col min-h-[380px] h-full">
     <div class="flex items-center justify-between mb-4"><h3 class="h-title">Расписание</h3>
       <div class="flex items-center gap-1"><button class="icon-btn !w-8 !h-8" data-act="today-add-event" title="Добавить событие">${ic('add', 'text-[18px]')}</button><a href="#/calendar" class="icon-btn !w-8 !h-8" title="Открыть календарь">${ic('open_in_new', 'text-[18px]')}</a></div></div>
     ${allDay.map(a => `<div class="pill t-${a.color} mb-2 self-start cursor-pointer" data-act="open-event" data-id="${a.id}">${ic('event', 'text-[14px]')}${esc(a.title)}</div>`).join('')}
@@ -38,7 +38,7 @@ function scheduleCard(k) {
 function tasksCard(k) {
   const list = S.tasksForDay(k).sort((a, b) => (S.isDone(a) - S.isDone(b)) || (b.priority - a.priority) || ((a.due || '') > (b.due || '') ? 1 : -1));
   const done = list.filter(S.isDone).length;
-  return `<div class="card p-6 flex flex-col min-h-[420px]">
+  return `<div class="card p-6 flex flex-col min-h-[380px] h-full">
     <div class="flex items-center justify-between mb-3"><h3 class="h-title">Задачи на сегодня</h3><span class="text-label text-muted">${done} из ${list.length} выполнено</span></div>
     <div class="h-2 rounded-full bg-subtle overflow-hidden mb-4"><div class="h-full bg-primary rounded-full transition-all" style="width:${list.length ? done / list.length * 100 : 0}%"></div></div>
     <div class="flex-1 flex flex-col gap-0.5 overflow-y-auto scroll-thin -mr-2 pr-2" data-keep-scroll="tasks">
@@ -143,28 +143,21 @@ export default {
     const evN = S.itemsForDay(k).filter(i => i.kind === 'event' && !i.allDay && toMin(i.end) > nowMin()).length;
     const j = S.journalDoc(k);
     const quote = QUOTES[parseD(k).getDate() % QUOTES.length];
-    return `<div class="p-6 max-w-[1500px] mx-auto grid grid-cols-12 gap-6 fade-in">
-      <div class="col-span-12 @6xl:col-span-8 card p-7 flex flex-col justify-between gap-5 overflow-hidden relative min-h-[220px]">
-        <div class="relative z-10 max-w-full @3xl:max-w-[70%]">
-          <h2 class="text-[28px] leading-[36px] font-semibold tracking-tight mb-1">${isKawaii() ? `Хэлоу, ${esc(s.name || '')}! ${ic('pets', '!text-[26px] text-primary align-[-2px]', true)}` : `${greeting()}, ${esc(s.name || '')} ${new Date().getHours() < 18 ? '☀️' : '🌙'}`}</h2>
-          <p class="text-body mb-3">У тебя ${tasksN} ${plural(tasksN, 'задача', 'задачи', 'задач')} и ${evN} ${plural(evN, 'встреча', 'встречи', 'встреч')} ${new Date().getHours() < 12 ? 'сегодня' : 'впереди'}</p>
-          <p class="text-sm2 italic text-muted">«${quote}»</p>
+    return `<div class="p-6 max-w-[1500px] mx-auto grid grid-cols-12 gap-5 fade-in">
+      <div class="col-span-12 card px-6 py-4 flex items-center gap-x-6 gap-y-3 flex-wrap today-strip">
+        <div class="min-w-0 flex-1">
+          <h2 class="text-h2 leading-7 truncate">${isKawaii() ? `Хэлоу, ${esc(s.name || '')}! ${ic('pets', '!text-[20px] text-primary align-[-3px]', true)}` : `${greeting()}, ${esc(s.name || '')}`}</h2>
+          <div class="text-sm2 text-muted truncate">${tasksN} ${plural(tasksN, 'задача', 'задачи', 'задач')} · ${evN} ${plural(evN, 'встреча', 'встречи', 'встреч')} ${new Date().getHours() < 12 ? 'сегодня' : 'впереди'}<span class="hidden @5xl:inline italic"> · «${quote}»</span></div>
         </div>
-        <div class="relative z-10 flex items-center gap-4 flex-wrap"><span class="text-title">Как ты себя чувствуешь?</span>
-          <div class="flex gap-2">${MOODS.map(m => `<button class="w-11 h-11 rounded-full text-[22px] flex items-center justify-center transition ${j.mood === m.v ? 'bg-primary-c ring-2 ring-primary' : 'bg-subtle hover:scale-105'}" title="${m.t}" data-act="today-mood" data-v="${m.v}">${isKawaii() ? moodFace(m.v, 34) : m.e}</button>`).join('')}</div></div>
-        <div class="absolute right-0 top-0 bottom-0 w-[45%] pointer-events-none dark:hidden">
-          <div class="absolute right-[-60px] top-[-40px] w-[300px] h-[300px] rounded-full" style="background:radial-gradient(circle at 40% 40%, #FFEFD7, #FFEDE7 45%, transparent 70%)"></div>
-          <div class="absolute right-[90px] bottom-[-80px] w-[240px] h-[240px] rounded-full" style="background:radial-gradient(circle, #D9F9DDcc, transparent 70%)"></div>
-          <div class="absolute right-[40px] top-[40px] w-[90px] h-[90px] rounded-full" style="background:radial-gradient(circle, #E8B4A0, #E8B4A000 70%)"></div>
-        </div>
+        <div class="flex items-center gap-1.5" title="Как ты себя чувствуешь?">${MOODS.map(m => `<button class="w-9 h-9 rounded-full text-[19px] flex items-center justify-center transition ${j.mood === m.v ? 'bg-primary-c ring-2 ring-primary' : 'hover:bg-subtle'}" title="${m.t}" data-act="today-mood" data-v="${m.v}">${isKawaii() ? moodFace(m.v, 30) : m.e}</button>`).join('')}</div>
+        ${weatherMini()}
       </div>
-      <div class="col-span-12 @6xl:col-span-4">${weatherCard()}</div>
-      <div class="col-span-12 @3xl:col-span-6 @6xl:col-span-4">${scheduleCard(k)}</div>
-      <div class="col-span-12 @3xl:col-span-6 @6xl:col-span-5">${tasksCard(k)}</div>
-      <div class="col-span-12 @6xl:col-span-3 flex flex-col gap-6">${top3Card(k)}${focusCard()}${weekFocusCard()}</div>
-      <div class="col-span-12 @3xl:col-span-6 @6xl:col-span-5">${habitsCard(k)}</div>
-      <div class="col-span-12 @3xl:col-span-6 @6xl:col-span-4">${gratitudeCard(k)}</div>
-      <div class="col-span-12 @3xl:col-span-6 @6xl:col-span-3">${miniCal(k)}</div>
+      <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-4">${scheduleCard(k)}</div>
+      <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-5">${tasksCard(k)}</div>
+      <div class="col-span-12 @4xl:col-span-3 flex flex-col gap-5">${top3Card(k)}${focusCard()}${weekFocusCard()}</div>
+      <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-5">${habitsCard(k)}</div>
+      <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-4">${gratitudeCard(k)}</div>
+      <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-3">${miniCal(k)}</div>
     </div>`;
   },
   mount(root) {

@@ -87,6 +87,18 @@ export function weatherCard() {
   </div>`;
 }
 
+// compact chip for the Today strip: icon, temperature, city
+export function weatherMini() {
+  loadWeather();
+  const d = W.data, loc = W.loc;
+  const name = loc ? (loc.name || 'Рядом') : (W.loading ? '…' : 'Город');
+  if (!d) return `<button class="flex items-center gap-2 rounded-full border border-line px-3 h-10 text-sm2 text-muted hover:border-outline" data-act="${W.err ? 'weather-retry' : 'weather-loc'}" title="${esc(W.err || 'Загружаю погоду')}">${ic(W.err ? 'cloud_off' : 'progress_activity', 'text-[18px] ' + (W.err ? '' : 'animate-spin'))}${esc(name)}</button>`;
+  const [wi, wt] = wcode(d.code, d.isDay);
+  const tip = `${d.desc || wt}, ощущается ${t(d.feels)} · ветер ${Math.round(d.wind)} м/с · осадки ${Math.round(d.rainProb || 0)}%`;
+  return `<button class="flex items-center gap-2 rounded-full bg-subtle/80 hover:bg-subtle px-3.5 h-10 shrink-0" data-act="weather-loc" title="${esc(tip)} — нажмите, чтобы сменить город">
+    ${ic(wi, '!text-[22px] text-sand', true)}<span class="text-title">${t(d.temp)}</span><span class="text-sm2 text-muted max-w-[140px] truncate">${esc(name)}</span></button>`;
+}
+
 // tick the clock without re-rendering the page
 setInterval(() => { const n = new Date(); document.querySelectorAll('[data-clock]').forEach(el => el.textContent = `${pad(n.getHours())}:${pad(n.getMinutes())}`); }, 15000);
 

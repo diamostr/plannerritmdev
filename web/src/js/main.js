@@ -4,6 +4,8 @@ import { actions, act, ic, ui, setUI, saveUI, modal, menu, closeMenu, closeTopMo
 import * as timer from './timer.js';
 import * as AI from './ai.js';
 import { bunny } from './mascot.js';
+import { avatar, refresh as refreshProfile } from './profile.js';
+import { THEMES, themeOf } from './themes.js';
 import { checkHabitReminders } from './reminders.js';
 import { checkUpdate } from './update.js';
 import today_ from './views/today.js';
@@ -34,12 +36,20 @@ const route = () => { const r = (location.hash.replace(/^#\/?/, '') || 'today').
 // ---------- theme ----------
 function applyTheme() {
   const t = S.settings().theme || 'light';
-  document.documentElement.classList.toggle('dark', t === 'dark');
-  document.documentElement.classList.toggle('kawaii', t === 'kawaii');
+  THEMES.forEach(x => { if (x.id !== 'light') document.documentElement.classList.toggle(x.id, t === x.id); });
   try { localStorage.setItem('ritm-theme', t); } catch (e) { }
 }
+function logoGlyph(t) {
+  if (t === 'tiffany') return ic('diamond', 'text-[20px]');
+  if (t === 'oldmoney') return '<span class="font-serif-om text-[19px] leading-none">Р</span>';
+  return ic('eco', 'text-[20px]', true);
+}
+function logo(t, size) {
+  if (t === 'kawaii') return `<span class="logo-bunny">${bunny('happy', size)}</span>`;
+  return `<span class="logo-mark w-8 h-8 rounded bg-primary-c text-on-primary-c inline-flex items-center justify-center">${t === 'tiffany' ? ic('diamond', 'text-[18px]') : t === 'oldmoney' ? '<span class="font-serif-om text-[18px] leading-none">Р</span>' : ic('eco', 'text-[18px]', true)}</span>`;
+}
 const KAWAII_LINES = ['Мяу! Ты молодец ♡', 'Мур… не забывай отдыхать', 'Выпей водички, мяу 💧', 'Маленький шаг — тоже шаг 🐾', 'Я в тебя верю, мур!', 'Улыбнись ♡', 'Потянись, как котик 🐾'];
-act('theme', (el) => { const s = S.settings(); s.theme = el.dataset.v; S.put('settings', s); applyTheme(); });
+act('theme', (el) => { const s = S.settings(); s.theme = el.dataset.v; S.put('settings', s); applyTheme(); refreshProfile(); });
 
 // ---------- shell ----------
 function sidebar(r) {
@@ -48,7 +58,7 @@ function sidebar(r) {
   const lateCount = S.tasks().filter(t => !S.isDone(t) && t.due && t.due <= today()).length;
   if (mini) {
     return `<aside class="w-[72px] shrink-0 h-full bg-sidebar border-r border-line flex flex-col items-center py-4 gap-2">
-      <button class="w-10 h-10 rounded bg-primary-c text-on-primary-c flex items-center justify-center mb-2 overflow-hidden" data-act="sidebar-toggle" title="Развернуть меню">${S.settings().theme === 'kawaii' ? bunny('happy', 40) : ic('eco', 'text-[20px]', true)}</button>
+      <button class="w-10 h-10 rounded bg-primary-c text-on-primary-c flex items-center justify-center mb-2 overflow-hidden" data-act="sidebar-toggle" title="Развернуть меню">${S.settings().theme === 'kawaii' ? bunny('happy', 40) : logoGlyph(S.settings().theme)}</button>
       <button class="icon-btn" data-act="search" title="Поиск (${MOD}+K)">${ic('search')}</button>
       <div class="h-2"></div>
       ${Object.entries(ROUTES).filter(([, x]) => !x.hidden).map(([k, x]) => `<a href="#/${k}" title="${x.name}" class="w-10 h-10 rounded-md flex items-center justify-center ${k === r ? 'bg-card border border-line shadow-soft text-ink' : 'text-muted hover:bg-card/70'}">${ic(x.icon, '', k === r)}</a>`).join('')}
@@ -60,9 +70,8 @@ function sidebar(r) {
   }
   return `<aside class="w-[240px] shrink-0 h-full bg-sidebar border-r border-line flex flex-col p-4 gap-5 overflow-y-auto scroll-thin">
     <div class="flex items-center justify-between px-1">
-      <div class="flex items-center gap-2">${s.theme === 'kawaii' ? `<span class="logo-bunny">${bunny('happy', 38)}</span>` : `<span class="w-8 h-8 rounded bg-primary-c text-on-primary-c inline-flex items-center justify-center">${ic('eco', 'text-[18px]', true)}</span>`}<span class="text-h2">Ритм</span></div>
-      <button class="flex items-center gap-2 text-label text-muted hover:text-ink rounded-full pl-1 pr-2 py-1 hover:bg-card/70" data-act="profile-menu">
-        <span class="w-7 h-7 rounded-full bg-lavender-t text-on-lavender-t flex items-center justify-center font-semibold text-[12px]">${esc((s.name || 'Я').slice(0, 1))}</span>${esc(s.name || '')}</button>
+      <div class="flex items-center gap-2">${logo(s.theme, 38)}<span class="text-h2">Ритм</span></div>
+      <button class="icon-btn !w-8 !h-8" data-act="sidebar-toggle" title="Свернуть меню">${ic('left_panel_close', 'text-[20px]')}</button>
     </div>
     <button class="flex items-center gap-2 h-9 px-3 rounded-md border border-line bg-card text-muted text-sm2 hover:border-outline" data-act="search">${ic('search', 'text-[18px]')}<span class="flex-1 text-left">Поиск…</span><span class="text-[11px] font-mono bg-subtle rounded px-1.5 py-0.5">${MOD} K</span></button>
     <nav class="flex flex-col gap-1">
@@ -85,11 +94,6 @@ function sidebar(r) {
     ${s.theme === 'kawaii' ? `<div class="kawaii-buddy hidden [@media(min-height:980px)]:flex items-end gap-2 px-1" data-act="buddy">${bunny('happy', 56, 'buddy-hop')}<div class="speech">${KAWAII_LINES[new Date().getHours() % KAWAII_LINES.length]}</div></div>` : ''}
     <div class="flex items-center justify-between border-t border-line pt-4 px-1">
       <a href="#/settings" class="flex items-center gap-2 text-muted hover:text-ink text-body ${r === 'settings' ? 'text-ink font-semibold' : ''}">${ic('settings', 'text-[20px]')}Настройки</a>
-      <div class="flex bg-card border border-line rounded-full p-0.5">
-        <button class="w-7 h-7 rounded-full flex items-center justify-center ${!s.theme || s.theme === 'light' ? 'bg-primary-c text-on-primary-c' : 'text-muted'}" data-act="theme" data-v="light" title="Светлая тема">${ic('light_mode', 'text-[16px]')}</button>
-        <button class="w-7 h-7 rounded-full flex items-center justify-center ${s.theme === 'dark' ? 'bg-primary-c text-on-primary-c' : 'text-muted'}" data-act="theme" data-v="dark" title="Тёмная тема">${ic('dark_mode', 'text-[16px]')}</button>
-        <button class="w-7 h-7 rounded-full flex items-center justify-center ${s.theme === 'kawaii' ? 'bg-primary-c text-on-primary-c' : 'text-muted'}" data-act="theme" data-v="kawaii" title="Тема «Хэлоу, Ника!»">${ic('pets', 'text-[16px]', s.theme === 'kawaii')}</button>
-      </div>
     </div>
   </aside>`;
 }
@@ -104,7 +108,8 @@ function topbar(r) {
       <button class="btn-primary !h-10 !px-4 @3xl:!px-5" data-act="create-menu">${ic('add', 'text-[20px]')}<span class="hidden @3xl:inline">Создать</span></button>
       <button class="icon-btn ${AI.isChatOpen() ? '!bg-primary-c !text-on-primary-c' : ''}" data-act="ai-open" title="Ассистент ИИ — видит текущий экран">${ic('auto_awesome', '', AI.isChatOpen())}</button>
       <button class="icon-btn relative" data-act="notifications" title="Уведомления">${ic('notifications')}${unread ? `<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-now"></span>` : ''}</button>
-      <button class="icon-btn" data-act="quick-capture" title="Быстрая заметка во «Входящие» (${MOD}+Shift+Space)">${ic('edit_note')}</button>
+      <button class="icon-btn" data-act="quick-capture" title="Быстрая мысль (${MOD}+Shift+Space)">${ic('edit_note')}</button>
+      <button class="ml-1 rounded-full flex items-center gap-2 pl-0.5 pr-0.5 @4xl:pr-3 h-10 border border-line bg-card hover:border-outline transition" data-act="profile-open" title="Профиль и оформление">${avatar(S.settings(), 34)}<span class="hidden @4xl:inline text-sm2 font-semibold max-w-[120px] truncate">${esc(S.settings().name || 'Профиль')}</span>${ic('expand_more', 'hidden @4xl:inline text-[18px] text-muted')}</button>
     </div>
   </header>`;
 }
@@ -175,6 +180,7 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'Space' && route() === 'focus') { e.preventDefault(); timer.toggle(); }
 });
 
+act('theme-menu', (el) => menu(el, THEMES.map(t => ({ icon: t.icon, label: t.name, check: (S.settings().theme || 'light') === t.id, onClick: () => actions.theme({ dataset: { v: t.id } }) })), { align: 'right' }));
 act('sidebar-toggle', () => setUI({ sidebarMini: !ui.sidebarMini }));
 act('buddy', (el) => { const sp = el.querySelector('.speech'); if (sp) sp.textContent = KAWAII_LINES[Math.floor(Math.random() * KAWAII_LINES.length)]; el.querySelector('svg')?.classList.remove('buddy-jump'); void el.offsetWidth; el.querySelector('svg')?.classList.add('buddy-jump'); });
 act('open-project', (el) => { setUI({ taskProject: el.dataset.id }); navigate('tasks'); });
@@ -197,11 +203,18 @@ act('create-menu', (el) => menu(el, [
 
 // ---------- quick capture ----------
 function quickCapture() {
+  // project: the one open on the task board, otherwise the last one used here, otherwise "Входящие" (no project)
+  let pid = ui.taskProject && ui.taskProject !== 'all' && ui.taskProject !== 'none' ? ui.taskProject : (localStorage.getItem('ritm-qc-project') || '');
+  if (pid && !S.project(pid)) pid = '';
+  const chips = () => [{ id: '', name: 'Входящие', color: 'gray' }, ...S.projects()].map(p => `<button type="button" class="pill border !py-1 !px-3 ${pid === p.id ? `t-${p.color} b-${p.color} font-semibold` : 'border-line text-muted hover:text-ink'}" data-p="${p.id}"><span class="w-2 h-2 rounded-full d-${p.color}"></span>${esc(p.name)}</button>`).join('');
   modal(`<form class="p-5"><div class="flex items-center gap-2 mb-3 text-title">${ic('bolt', 'text-primary')}Быстро записать</div>
     <input class="inp text-title" autofocus placeholder="Мысль, идея или задача… (Enter — сохранить)">
-    <div class="text-label text-muted mt-3">Попадёт в колонку «Идеи» на доске задач. Подсказка: добавьте «!» для высокого приоритета, «сегодня» или «завтра» — для срока.</div></form>`,
+    <div class="flex flex-wrap gap-1.5 mt-3" data-chips>${chips()}</div>
+    <div class="text-label text-muted mt-3">Попадёт в колонку «Идеи» выбранного проекта. «Входящие» — без проекта: такие записи видны в «Все проекты» и «Без проекта». Подсказка: «!» — высокий приоритет, «сегодня» или «завтра» — срок.</div></form>`,
     {
-      width: 520, bind: (b, close) => {
+      width: 560, bind: (b, close) => {
+        const box = b.querySelector('[data-chips]');
+        box.addEventListener('click', (e) => { const c = e.target.closest('[data-p]'); if (!c) return; pid = c.dataset.p; box.innerHTML = chips(); b.querySelector('input').focus(); });
         b.querySelector('form').onsubmit = (e) => {
           e.preventDefault();
           let v = b.querySelector('input').value.trim(); if (!v) return close();
@@ -209,8 +222,9 @@ function quickCapture() {
           if (/\bсегодня\b/i.test(v)) { due = today(); v = v.replace(/\bсегодня\b/i, '').trim(); }
           else if (/\bзавтра\b/i.test(v)) { due = addDays(today(), 1); v = v.replace(/\bзавтра\b/i, '').trim(); }
           if (v.includes('!')) { priority = 3; v = v.replace(/!/g, '').trim(); }
-          S.put('tasks', { title: v, status: due ? 'planned' : 'idea', due, priority, projectId: '', tags: [], subtasks: [], comments: [], order: Date.now() });
-          close(); toast('Записано во «Входящие»');
+          S.put('tasks', { title: v, status: due ? 'planned' : 'idea', due, priority, projectId: pid, tags: [], subtasks: [], comments: [], order: Date.now() });
+          try { localStorage.setItem('ritm-qc-project', pid); } catch (e2) { }
+          close(); toast(`Записано: ${pid ? '«' + S.project(pid).name + '»' : 'Входящие'} → ${due ? 'В планах' : 'Идеи'}`);
         };
       },
     });
