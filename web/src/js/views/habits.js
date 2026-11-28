@@ -79,7 +79,7 @@ export default {
       <aside class="w-full @6xl:w-[340px] shrink-0 flex flex-col gap-4">
         <div class="flex items-center justify-between"><h3 class="text-h2">Цели</h3><button class="btn-primary !h-8" data-act="goal-new">${ic('add', 'text-[18px]')}Новая цель</button></div>
         ${goals.map(g => goalCard(g, true)).join('') || `<div class="card p-6 text-center text-muted">Целей пока нет</div>`}
-        <a href="#/goals" class="text-label text-muted hover:text-ink text-center">Все цели →</a>
+        <a data-go="goals" class="text-label text-muted hover:text-ink text-center">Все цели →</a>
       </aside>
     </div>`;
   },

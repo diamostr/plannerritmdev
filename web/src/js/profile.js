@@ -84,7 +84,7 @@ function panelHtml() {
       <div class="grid grid-cols-5 gap-1">${THEMES.map(t => themeSwatch(t, (s.theme || 'light') === t.id, true)).join('')}</div>
     </div>
     <div class="p-2">
-      <a href="#/settings" class="menu-item" data-pop-close>${ic('tune', 'text-[18px] text-muted')}<span class="flex-1">Все настройки</span>${ic('chevron_right', 'text-[18px] text-muted')}</a>
+      <a data-go="settings" class="menu-item" data-pop-close>${ic('tune', 'text-[18px] text-muted')}<span class="flex-1">Все настройки</span>${ic('chevron_right', 'text-[18px] text-muted')}</a>
     </div>`;
 }
 export function refresh() { if (pop) pop.innerHTML = panelHtml(); }

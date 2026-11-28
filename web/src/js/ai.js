@@ -278,7 +278,7 @@ export function chatPanel() {
       <div class="flex"><button class="icon-btn" data-act="ai-clear" title="Новый разговор">${ic('edit_square')}</button><button class="icon-btn" data-act="ai-close" title="Закрыть (Esc)">${ic('close')}</button></div>
     </div>
     <div class="flex-1 overflow-y-auto scroll-thin px-5 py-4 flex flex-col gap-4" data-ai-msgs data-keep-scroll="ai">
-      ${!aiReady() ? `<div class="rounded-md t-peach p-4 text-sm2">Чтобы ассистент заработал, добавьте API-ключ DeepSeek в <a href="#/settings" class="underline font-semibold">Настройках</a>.</div>` : ''}
+      ${!aiReady() ? `<div class="rounded-md t-peach p-4 text-sm2">Чтобы ассистент заработал, добавьте API-ключ DeepSeek в <a data-go="settings" class="underline font-semibold">Настройках</a>.</div>` : ''}
       ${chat.msgs.length ? '' : `<div class="text-sm2 text-muted text-center py-6">Спросите что угодно о том, что сейчас на экране. Ассистент может предложить действия — создать задачи, разбить их на шаги, дополнить майндмап.</div>`}
       ${chat.msgs.map((m, i) => m.role === 'user'
     ? `<div class="self-end max-w-[85%] rounded-2xl rounded-br-sm bg-primary text-on-primary px-4 py-2.5 text-sm2 whitespace-pre-wrap">${esc(m.content)}</div>`
