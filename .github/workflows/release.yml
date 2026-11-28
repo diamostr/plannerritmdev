@@ -1,8 +1,8 @@
 name: Release
 
 # Change appVersion in server/main.go and push to main (or push a tag like v1.5):
-# builds Windows (.exe) and macOS (.zip for updates + .dmg) and publishes a GitHub Release v<appVersion>
-# if it doesn't exist yet.
+# builds Windows (.exe) on Linux and macOS (.zip for updates + .dmg) on a real Mac (proper ad-hoc signature,
+# native .dmg), then publishes GitHub Release v<appVersion> if it doesn't exist yet.
 on:
   push:
     branches: [main]
@@ -13,7 +13,27 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      build: ${{ steps.v.outputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep -o 'appVersion = "[^"]*"' server/main.go | cut -d'"' -f2)
+          echo "tag=v$V" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_REF" == refs/tags/* && "v$V" != "$GITHUB_REF_NAME" ]]; then echo "appVersion ($V) != tag ($GITHUB_REF_NAME)"; exit 1; fi
+          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 && [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]; then
+            echo "build=0" >> "$GITHUB_OUTPUT"; echo "Release v$V already exists"
+          else echo "build=1" >> "$GITHUB_OUTPUT"; fi
+
+  windows:
+    needs: version
+    if: needs.version.outputs.build == '1'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,37 +41,55 @@ jobs:
         with: { go-version: '1.24' }
       - uses: actions/setup-node@v4
         with: { node-version: '22' }
-      - name: Install tools
-        run: |
-          pip install pycdlib
-          (cd web && npm ci)
-          (cd tools && npm ci)
-      - name: Version
-        id: ver
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          V=$(grep -o 'appVersion = "[^"]*"' server/main.go | cut -d'"' -f2)
-          echo "tag=v$V" >> "$GITHUB_OUTPUT"
-          if [[ "$GITHUB_REF" == refs/tags/* && "v$V" != "$GITHUB_REF_NAME" ]]; then echo "appVersion ($V) != tag ($GITHUB_REF_NAME)"; exit 1; fi
-          if gh release view "v$V" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "exists=1" >> "$GITHUB_OUTPUT"; echo "Release v$V already exists"; else echo "exists=0" >> "$GITHUB_OUTPUT"; fi
-      - name: Build
-        if: steps.ver.outputs.exists == '0' || github.event_name == 'workflow_dispatch'
-        run: |
-          ./build.sh
-          ./build-mac.sh
-          mkdir -p dist
-          cp "build/Ритм.exe" dist/Ritm-Windows.exe
-          cp build/mac/Ritm-macOS.zip dist/Ritm-macOS.zip
-          cp "build/mac/Ритм.dmg" dist/Ritm-macOS.dmg
+      - run: (cd web && npm ci) && (cd tools && npm ci)
+      - run: ./build.sh
+      - run: mkdir -p dist && cp "build/Ритм.exe" dist/Ritm-Windows.exe
       - uses: actions/upload-artifact@v4
-        if: steps.ver.outputs.exists == '0' || github.event_name == 'workflow_dispatch'
-        with: { name: ritm-builds, path: dist/ }
+        with: { name: windows, path: dist/ }
+
+  macos:
+    needs: version
+    if: needs.version.outputs.build == '1'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.24' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: (cd web && npm ci) && (cd tools && npm ci) && (pip3 install --break-system-packages pycdlib || pip3 install pycdlib)
+      - run: ./build.sh
+      - run: ./build-mac.sh
+      - name: Sign, zip and make dmg with macOS tools
+        run: |
+          APP="build/mac/Ритм.app"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          mkdir -p dist stage
+          ditto -c -k --keepParent "$APP" dist/Ritm-macOS.zip
+          cp -R "$APP" stage/
+          ln -s /Applications stage/Applications
+          printf 'Перетащите «Ритм» в папку «Программы».\nПервый запуск: правой кнопкой по «Ритм» → «Открыть» → «Открыть».\nЕсли macOS не даёт: Системные настройки → Конфиденциальность и безопасность → «Всё равно открыть».\n' > "stage/Как установить.txt"
+          hdiutil create -volname "Ритм" -srcfolder stage -ov -format UDZO dist/Ritm-macOS.dmg
+      - uses: actions/upload-artifact@v4
+        with: { name: macos, path: dist/ }
+
+  release:
+    needs: [version, windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
       - name: Publish release
-        if: steps.ver.outputs.exists == '0'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.ver.outputs.tag }}
+          TAG: ${{ needs.version.outputs.tag }}
         run: |
+          ls -la dist
           NOTES="RELEASE_NOTES.md"; [ -f "$NOTES" ] || echo "Обновление $TAG" > "$NOTES"
-          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Ритм $TAG" --notes-file "$NOTES"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "Ритм $TAG" --notes-file "$NOTES"
+          fi
