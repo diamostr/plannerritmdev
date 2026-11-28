@@ -180,7 +180,7 @@ export default {
       <div class="flex-1 min-w-0 flex flex-col">
         <div class="flex items-center justify-between gap-3 px-6 py-4 flex-wrap">
           <div class="flex items-center gap-3">
-            <button class="btn-ghost !rounded-md !h-10" data-act="task-project">${p ? `<span class="w-2.5 h-2.5 rounded-full d-${p.color}"></span>Проект: ${esc(p.name)}` : ui.taskProject === 'none' ? 'Без проекта' : `${ic('folder_open', 'text-[18px]')}Все проекты`}${ic('expand_more', 'text-[18px]')}</button>
+            <button class="btn-ghost !rounded-md !h-10" data-act="task-project">${p ? `<span class="w-2.5 h-2.5 rounded-full d-${p.color}"></span>Проект: ${esc(p.name)}` : ui.taskProject === 'none' ? `${ic('inbox', 'text-[18px]')}Входящие` : `${ic('folder_open', 'text-[18px]')}Все проекты`}${ic('expand_more', 'text-[18px]')}</button>
             <div class="seg">${views.map(([v, n]) => `<button class="${ui.taskView === v ? 'on' : ''}" data-act="task-view" data-v="${v}">${n}</button>`).join('')}</div>
             ${p ? (() => { const mm = S.all('mindmaps').find(x => x.projectId === p.id); return `<button class="btn-ghost !rounded-md" data-act="proj-mindmap" data-id="${p.id}" title="${mm ? 'Открыть майндмап проекта' : 'Создать майндмап для проекта'}">${ic('account_tree', 'text-[18px]')}${mm ? 'Майндмап' : 'Создать майндмап'}</button>`; })() : ''}
           </div>
@@ -255,7 +255,7 @@ act('task-q', (el) => { query = el.value; clearTimeout(window.__tq); window.__tq
 act('task-project', (el) => menu(el, [
   { icon: 'folder_open', label: 'Все проекты', check: ui.taskProject === 'all', onClick: () => setUI({ taskProject: 'all' }) },
   ...S.projects().map(p => ({ dot: p.color, label: p.name, check: ui.taskProject === p.id, onClick: () => setUI({ taskProject: p.id }) })),
-  { icon: 'block', label: 'Без проекта', check: ui.taskProject === 'none', onClick: () => setUI({ taskProject: 'none' }) },
+  { icon: 'inbox', label: 'Входящие (без проекта)', check: ui.taskProject === 'none', onClick: () => setUI({ taskProject: 'none' }) },
 ]));
 act('task-filter', (el) => {
   const f = ui.taskFilter || {};
