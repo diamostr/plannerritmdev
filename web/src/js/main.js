@@ -61,11 +61,11 @@ function sidebar(r) {
       <button class="w-10 h-10 rounded bg-primary-c text-on-primary-c flex items-center justify-center mb-2 overflow-hidden" data-act="sidebar-toggle" title="Развернуть меню">${S.settings().theme === 'kawaii' ? bunny('happy', 40) : logoGlyph(S.settings().theme)}</button>
       <button class="icon-btn" data-act="search" title="Поиск (${MOD}+K)">${ic('search')}</button>
       <div class="h-2"></div>
-      ${Object.entries(ROUTES).filter(([, x]) => !x.hidden).map(([k, x]) => `<a href="#/${k}" title="${x.name}" class="w-10 h-10 rounded-md flex items-center justify-center ${k === r ? 'bg-card border border-line shadow-soft text-ink' : 'text-muted hover:bg-card/70'}">${ic(x.icon, '', k === r)}</a>`).join('')}
+      ${Object.entries(ROUTES).filter(([, x]) => !x.hidden).map(([k, x]) => `<a data-go="${k}" title="${x.name}" class="w-10 h-10 rounded-md flex items-center justify-center ${k === r ? 'bg-card border border-line shadow-soft text-ink' : 'text-muted hover:bg-card/70'}">${ic(x.icon, '', k === r)}</a>`).join('')}
       <div class="w-8 border-t border-line my-2"></div>
       ${S.projects().map(p => `<button class="w-6 h-6 flex items-center justify-center" title="${esc(p.name)}" data-act="open-project" data-id="${p.id}"><span class="w-2.5 h-2.5 rounded-full d-${p.color}"></span></button>`).join('')}
       <div class="flex-1"></div>
-      <a href="#/settings" class="icon-btn" title="Настройки">${ic('settings')}</a>
+      <a data-go="settings" class="icon-btn" title="Настройки">${ic('settings')}</a>
     </aside>`;
   }
   return `<aside class="w-[240px] shrink-0 h-full bg-sidebar border-r border-line flex flex-col p-4 gap-5 overflow-y-auto scroll-thin">
@@ -75,7 +75,7 @@ function sidebar(r) {
     </div>
     <button class="flex items-center gap-2 h-9 px-3 rounded-md border border-line bg-card text-muted text-sm2 hover:border-outline" data-act="search">${ic('search', 'text-[18px]')}<span class="flex-1 text-left">Поиск…</span><span class="text-[11px] font-mono bg-subtle rounded px-1.5 py-0.5">${MOD} K</span></button>
     <nav class="flex flex-col gap-1">
-      ${Object.entries(ROUTES).filter(([, x]) => !x.hidden).map(([k, x]) => `<a href="#/${k}" class="nav-item ${k === r ? 'on' : ''}">${ic(x.icon, 'text-[20px]', k === r)}<span class="flex-1">${x.name}</span>${k === 'tasks' && lateCount ? `<span class="text-[11px] font-semibold rounded-full bg-peach-t text-on-peach-t px-2">${lateCount}</span>` : ''}${k === 'focus' && timer.T.running ? `<span class="text-[11px] font-mono text-primary" data-timer>${timer.fmt(timer.left())}</span>` : ''}</a>`).join('')}
+      ${Object.entries(ROUTES).filter(([, x]) => !x.hidden).map(([k, x]) => `<a data-go="${k}" class="nav-item ${k === r ? 'on' : ''}">${ic(x.icon, 'text-[20px]', k === r)}<span class="flex-1">${x.name}</span>${k === 'tasks' && lateCount ? `<span class="text-[11px] font-semibold rounded-full bg-peach-t text-on-peach-t px-2">${lateCount}</span>` : ''}${k === 'focus' && timer.T.running ? `<span class="text-[11px] font-mono text-primary" data-timer>${timer.fmt(timer.left())}</span>` : ''}</a>`).join('')}
     </nav>
     <div class="border-t border-line pt-4">
       <div class="px-3 text-label text-muted mb-2">Проекты</div>
@@ -93,7 +93,7 @@ function sidebar(r) {
     <div class="flex-1"></div>
     ${s.theme === 'kawaii' ? `<div class="kawaii-buddy hidden [@media(min-height:980px)]:flex items-end gap-2 px-1" data-act="buddy">${bunny('happy', 56, 'buddy-hop')}<div class="speech">${KAWAII_LINES[new Date().getHours() % KAWAII_LINES.length]}</div></div>` : ''}
     <div class="flex items-center justify-between border-t border-line pt-4 px-1">
-      <a href="#/settings" class="flex items-center gap-2 text-muted hover:text-ink text-body ${r === 'settings' ? 'text-ink font-semibold' : ''}">${ic('settings', 'text-[20px]')}Настройки</a>
+      <a data-go="settings" class="flex items-center gap-2 text-muted hover:text-ink text-body ${r === 'settings' ? 'text-ink font-semibold' : ''}">${ic('settings', 'text-[20px]')}Настройки</a>
     </div>
   </aside>`;
 }
@@ -104,7 +104,7 @@ function topbar(r) {
   return `<header class="@container h-16 shrink-0 flex items-center justify-between gap-3 px-6 border-b border-line bg-surface/80 backdrop-blur sticky top-0 z-20">
     <div class="flex items-baseline gap-4 min-w-0"><h1 class="text-h1 truncate">${titles[r] || ROUTES[r].name}</h1><span class="text-sm2 text-muted whitespace-nowrap hidden @3xl:inline">${fmtLong(today())}</span>${S.isOffline() ? `<span class="pill t-peach">${ic('cloud_off', 'text-[14px]')}нет связи с сервером</span>` : ''}</div>
     <div class="flex items-center gap-2">
-      ${timer.T.running && r !== 'focus' ? `<a href="#/focus" class="pill t-sage !py-1.5 !px-3 font-mono">${ic('timer', 'text-[16px]')}<span data-timer>${timer.fmt(timer.left())}</span></a>` : ''}
+      ${timer.T.running && r !== 'focus' ? `<a data-go="focus" class="pill t-sage !py-1.5 !px-3 font-mono">${ic('timer', 'text-[16px]')}<span data-timer>${timer.fmt(timer.left())}</span></a>` : ''}
       <button class="btn-primary !h-10 !px-4 @3xl:!px-5" data-act="create-menu">${ic('add', 'text-[20px]')}<span class="hidden @3xl:inline">Создать</span></button>
       <button class="icon-btn ${AI.isChatOpen() ? '!bg-primary-c !text-on-primary-c' : ''}" data-act="ai-open" title="Ассистент ИИ — видит текущий экран">${ic('auto_awesome', '', AI.isChatOpen())}</button>
       <button class="icon-btn relative" data-act="notifications" title="Уведомления">${ic('notifications')}${unread ? `<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-now"></span>` : ''}</button>
@@ -152,6 +152,10 @@ S.onChange(render);
 window.addEventListener('hashchange', () => { closeMenu(); render(); document.getElementById('main')?.scrollTo(0, 0); });
 
 // ---------- global delegation ----------
+document.addEventListener('click', (e) => {
+  const go = e.target.closest('[data-go]');
+  const inner = go && e.target.closest('[data-act]'); if (go && !(inner && inner !== go && go.contains(inner))) { e.preventDefault(); navigate(go.dataset.go); }
+},true);
 document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (!el) return;

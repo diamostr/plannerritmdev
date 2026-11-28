@@ -47,7 +47,7 @@ export default {
       ${prevPr.length ? `<div class="card p-5"><div class="text-title mb-2">Приоритеты, которые вы ставили на эту неделю</div>${prevPr.map((p, i) => `<div class="text-sm2 py-0.5"><span class="text-primary font-semibold mr-2">${i + 1}.</span>${esc(p)}</div>`).join('')}</div>` : ''}
       <div class="rounded-lg t-sage p-5">
         <div class="flex items-center justify-between ${r.ai?.text || aiBusy ? 'mb-2' : ''}"><div class="flex items-center gap-2 text-title">${ic('auto_awesome', 'text-[20px]', true)}Итоги недели от ИИ</div>
-          ${AI.aiReady() ? (aiBusy ? `<span class="text-label flex items-center gap-1">${ic('progress_activity', 'text-[16px] animate-spin')}анализирую…</span>` : `<button class="btn-primary !h-8" data-act="rv-ai">${r.ai?.text ? 'Обновить' : 'Проанализировать неделю'}</button>`) : `<a href="#/settings" class="text-label underline">подключить DeepSeek</a>`}</div>
+          ${AI.aiReady() ? (aiBusy ? `<span class="text-label flex items-center gap-1">${ic('progress_activity', 'text-[16px] animate-spin')}анализирую…</span>` : `<button class="btn-primary !h-8" data-act="rv-ai">${r.ai?.text ? 'Обновить' : 'Проанализировать неделю'}</button>`) : `<a data-go="settings" class="text-label underline">подключить DeepSeek</a>`}</div>
         ${r.ai?.text ? `<div class="text-sm2 leading-relaxed">${AI.md(r.ai.text)}</div>` : ''}
       </div>
       <div class="grid grid-cols-1 @3xl:grid-cols-2 gap-6">

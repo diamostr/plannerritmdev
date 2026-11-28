@@ -28,7 +28,7 @@ function scheduleCard(k) {
   if (!nowPlaced && items.length) rows.push(`<div class="flex items-center gap-3 py-1"><span class="w-12 text-[12px] font-mono text-now">${toHM(now)}</span><div class="flex-1 h-px bg-now"></div></div>`);
   return `<div class="card p-6 flex flex-col min-h-[380px] h-full">
     <div class="flex items-center justify-between mb-4"><h3 class="h-title">Расписание</h3>
-      <div class="flex items-center gap-1"><button class="icon-btn !w-8 !h-8" data-act="today-add-event" title="Добавить событие">${ic('add', 'text-[18px]')}</button><a href="#/calendar" class="icon-btn !w-8 !h-8" title="Открыть календарь">${ic('open_in_new', 'text-[18px]')}</a></div></div>
+      <div class="flex items-center gap-1"><button class="icon-btn !w-8 !h-8" data-act="today-add-event" title="Добавить событие">${ic('add', 'text-[18px]')}</button><a data-go="calendar" class="icon-btn !w-8 !h-8" title="Открыть календарь">${ic('open_in_new', 'text-[18px]')}</a></div></div>
     ${allDay.map(a => `<div class="pill t-${a.color} mb-2 self-start cursor-pointer" data-act="open-event" data-id="${a.id}">${ic('event', 'text-[14px]')}${esc(a.title)}</div>`).join('')}
     <div class="flex-1 overflow-y-auto scroll-thin -mr-2 pr-2" data-keep-scroll="sched">
       ${items.length ? rows.join('') : `<div class="h-full flex flex-col items-center justify-center text-center text-muted gap-2 py-10">${ic('event_available', 'text-[36px] text-sage')}<div>День свободен</div><button class="btn-text" data-act="today-add-event">${ic('add', 'text-[18px]')}Добавить событие</button></div>`}
@@ -78,7 +78,7 @@ function focusCard() {
   const task = T.taskId && S.get('tasks', T.taskId);
   const r = 22, c = 2 * Math.PI * r;
   return `<div class="card p-5 flex items-center gap-4">
-    <a href="#/focus" class="relative w-[56px] h-[56px] shrink-0"><svg width="56" height="56"><circle cx="28" cy="28" r="${r}" fill="none" stroke="rgb(var(--line))" stroke-width="4"/>
+    <a data-go="focus" class="relative w-[56px] h-[56px] shrink-0"><svg width="56" height="56"><circle cx="28" cy="28" r="${r}" fill="none" stroke="rgb(var(--line))" stroke-width="4"/>
       <circle data-timer-ring cx="28" cy="28" r="${r}" fill="none" stroke="#7C9A82" stroke-width="4" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (l / tot)}" transform="rotate(-90 28 28)"/></svg>
       <span class="absolute inset-0 flex items-center justify-center text-[11px] font-mono" data-timer>${timer.fmt(l)}</span></a>
     <div class="flex-1 min-w-0"><div class="text-title">Фокус</div><div class="text-label text-muted truncate">${task ? esc(task.title) : T.mode === 'focus' ? 'Помодоро' : 'Перерыв'}</div></div>
@@ -89,14 +89,14 @@ function habitsCard(k) {
   const hs = S.habits();
   const doneN = hs.filter(h => S.habitDone(h, k)).length;
   return `<div class="card p-6">
-    <div class="flex items-center justify-between mb-4"><h3 class="h-title">Привычки дня</h3><a href="#/habits" class="text-label text-muted hover:text-ink">${doneN} из ${hs.length}</a></div>
+    <div class="flex items-center justify-between mb-4"><h3 class="h-title">Привычки дня</h3><a data-go="habits" class="text-label text-muted hover:text-ink">${doneN} из ${hs.length}</a></div>
     <div class="grid grid-cols-2 gap-3">
       ${hs.map(h => {
         const v = S.habitVal(h, k), tg = h.target || 1, done = v >= tg;
         return `<button class="flex items-center gap-3 rounded-md px-3 py-2.5 text-left transition-colors ${done ? 't-sage' : 'bg-subtle hover:brightness-[.98]'}" data-act="habit-inc" data-id="${h.id}" title="${tg > 1 ? 'Клик: +1, правый клик: −1' : 'Отметить'}" oncontextmenu="event.preventDefault();window.__habitDec&&window.__habitDec('${h.id}')">
           ${done ? `<span class="w-6 h-6 rounded-full bg-primary text-on-primary flex items-center justify-center">${ic('check', 'text-[16px]')}</span>` : (() => { const md = missedDays(h); return md >= 1 && !v ? `<span title="${esc(missText(h.name, md))}">${face(missMood(md), 26)}</span>` : ring(v / tg, 24, 3, COLOR_HEX[h.color] || '#7C9A82'); })()}
           <span class="text-title truncate flex-1">${esc(h.name)}</span>${tg > 1 ? `<span class="text-label font-mono opacity-70">${v}/${tg}</span>` : ''}</button>`;
-      }).join('') || `<a href="#/habits" class="text-muted">Добавьте первую привычку →</a>`}
+      }).join('') || `<a data-go="habits" class="text-muted">Добавьте первую привычку →</a>`}
     </div></div>`;
 }
 
@@ -132,7 +132,7 @@ function weekFocusCard() {
   const cur = S.get('reviews', weekStart());
   const pr = ((prev?.nextPriorities || []).filter(Boolean).length ? prev.nextPriorities : (new Date().getDay() % 6 === 0 || new Date().getDay() === 5) && cur ? cur.nextPriorities || [] : []).filter(Boolean);
   if (!pr.length) return '';
-  return `<div class="card p-5 border-l-4 !border-l-sage"><div class="flex items-center justify-between mb-2"><span class="text-title">Фокус недели</span><a href="#/review" class="text-label text-muted hover:text-ink">Обзор</a></div>
+  return `<div class="card p-5 border-l-4 !border-l-sage"><div class="flex items-center justify-between mb-2"><span class="text-title">Фокус недели</span><a data-go="review" class="text-label text-muted hover:text-ink">Обзор</a></div>
     ${pr.map((p, i) => `<div class="flex gap-2 text-sm2 py-0.5"><span class="text-primary font-semibold">${i + 1}.</span>${esc(p)}</div>`).join('')}</div>`;
 }
 
