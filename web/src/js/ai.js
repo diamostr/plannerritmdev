@@ -1,0 +1,404 @@
+// DeepSeek (OpenAI-compatible) assistant: chat panel, page context, actions, journal summaries.
+import * as S from './store.js';
+import { esc, uid, today, addDays, weekStart, fmtDay, fmtShort, fmtDayWd, moodEmoji, toHM, toMin, weekDays } from './util.js';
+import { act, ic, ui, setUI, toast, navigate } from './ui.js';
+
+export const DEFAULT_PROMPT = `Ты — тёплый и внимательный ассистент в личном планере «Ритм». Сочетаешь подход психолога (КПТ, бережное отношение к себе, профилактика выгорания) и коуча (ясные цели, маленькие шаги, приоритизация).
+Правила:
+— Пиши по-русски, просто и по делу, без воды. Обращайся на «ты».
+— Опирайся только на данные, которые видишь. Не придумывай факты.
+— Не ставь диагнозов и не давай медицинских рекомендаций.
+— Замечай ресурсы и успехи, мягко подсвечивай перегруз и когнитивные искажения.
+— Предлагай 1–3 конкретных небольших шага, а не длинные списки.`;
+
+export const DEFAULT_JOURNAL_PROMPT = `Сделай краткое резюме дня (4–6 предложений) с позиции психолога и коуча:
+1) эмоциональное состояние и энергия;
+2) что поддержало и что получилось;
+3) что могло истощать (если видно);
+4) одна мягкая рекомендация на завтра.
+Без заголовков и списков, тёплым живым текстом.`;
+
+const ACTIONS_HELP = `
+ВОЗМОЖНОСТЬ ДЕЙСТВОВАТЬ. Если пользователь просит что-то создать или изменить (или это явно поможет), в КОНЦЕ ответа добавь блок:
+\`\`\`ritm-actions
+[ ...список действий в JSON... ]
+\`\`\`
+Пользователь сам нажмёт «Применить». Доступные действия:
+{"type":"create_task","title":"...","projectId":"id или пусто","due":"YYYY-MM-DD","priority":0-3,"description":"...","subtasks":["..."]}
+{"type":"add_subtasks","taskId":"id","items":["...","..."]}
+{"type":"update_task","taskId":"id","due":"YYYY-MM-DD","priority":0-3,"status":"idea|planned|doing|done"}
+{"type":"schedule_task","taskId":"id","date":"YYYY-MM-DD","start":"HH:MM","duration":минуты}
+{"type":"create_event","title":"...","date":"YYYY-MM-DD","start":"HH:MM","end":"HH:MM"}
+{"type":"add_mindmap_nodes","mapId":"id","parentId":"id узла","items":["текст" или {"text":"...","children":[...]}]}
+{"type":"create_habit","name":"...","target":1,"unit":""}
+{"type":"create_goal","title":"...","milestones":["..."]}
+Используй только id, которые есть в данных. Не добавляй блок, если действий не нужно.`;
+
+const cfg = () => S.settings();
+export const aiReady = () => !!(cfg().aiKey || '').trim();
+
+// ---------- low-level call (streaming through the local server) ----------
+export async function aiStream(messages, onDelta, { signal, temperature = 0.7 } = {}) {
+  const s = cfg();
+  if (!aiReady()) throw new Error('Добавьте API-ключ DeepSeek в Настройках');
+  const body = { model: s.aiModel || 'deepseek-flash', messages, stream: true, temperature };
+  if (!s.aiThinking) body.thinking = { type: 'disabled' };
+  const r = await fetch('/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ base: s.aiBase, key: s.aiKey, body }), signal });
+  if (!r.ok) {
+    let msg = `Ошибка ${r.status}`;
+    try { const j = await r.json(); msg = j.error?.message || msg; } catch (e) { }
+    if (r.status === 401) msg = 'Неверный API-ключ DeepSeek (401)';
+    if (r.status === 402) msg = 'На балансе DeepSeek закончились средства (402)';
+    if (r.status === 400 && /thinking/i.test(msg) && body.thinking) { s.aiThinking = true; S.put('settings', s, true); return aiStream(messages, onDelta, { signal, temperature }); }
+    throw new Error(msg);
+  }
+  const ct = r.headers.get('Content-Type') || '';
+  if (!ct.includes('event-stream')) { // non-streaming fallback
+    const j = await r.json(); const t = j.choices?.[0]?.message?.content || ''; onDelta && onDelta(t, t); return t;
+  }
+  const reader = r.body.getReader(), dec = new TextDecoder();
+  let buf = '', full = '';
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim();
+      if (data === '[DONE]') continue;
+      try {
+        const j = JSON.parse(data);
+        const d = j.choices?.[0]?.delta?.content || '';
+        if (d) { full += d; onDelta && onDelta(d, full); }
+      } catch (e) { }
+    }
+  }
+  return full;
+}
+export async function aiOnce(messages, opts) { return aiStream(messages, null, opts); }
+
+// ---------- data → text for the model ----------
+const prj = (id) => S.project(id)?.name || '';
+const taskLine = (t) => `- [${t.id}] ${S.isDone(t) ? '✓ ' : ''}${t.title}${prj(t.projectId) ? ` · проект: ${prj(t.projectId)}` : ''}${t.due ? ` · срок ${t.due}` : ''}${t.priority ? ` · приоритет ${t.priority}` : ''} · статус ${t.status}${(t.subtasks || []).length ? ` · подзадачи ${t.subtasks.filter(s => s.done).length}/${t.subtasks.length}` : ''}`;
+
+export function dayText(k, full = true) {
+  const j = S.get('journal', k);
+  const lines = [`Дата: ${fmtDayWd(k)} (${k})`];
+  if (j) {
+    if (j.mood) lines.push(`Настроение: ${j.mood}/5 ${moodEmoji(j.mood)}`);
+    if (j.energy) lines.push(`Энергия: ${j.energy}/10`);
+    if ((j.emotions || []).length) lines.push(`Эмоции: ${j.emotions.join(', ')}`);
+    const a = j.answers || {};
+    if (a.good) lines.push(`Что получилось: ${a.good}`);
+    if (a.worry) lines.push(`Что беспокоит: ${a.worry}`);
+    if (a.learn) lines.push(`Чему научилась: ${a.learn}`);
+    if ((j.gratitude || []).some(Boolean)) lines.push(`Благодарности: ${j.gratitude.filter(Boolean).join('; ')}`);
+    if (j.text) lines.push(`Свободные мысли: ${j.text}`);
+  }
+  if (full) {
+    const done = S.tasks().filter(t => t.doneAt && new Date(t.doneAt).toDateString() === new Date(k + 'T12:00').toDateString());
+    if (done.length) lines.push(`Выполнено задач: ${done.map(t => t.title).join('; ')}`);
+    const hs = S.habits();
+    if (hs.length) lines.push(`Привычки: ${hs.map(h => `${h.name} ${S.habitDone(h, k) ? '✓' : '✗'}`).join(', ')}`);
+    const fm = S.focusMinutes(k, k); if (fm) lines.push(`Минут в фокусе: ${fm}`);
+    const ev = S.itemsForDay(k).filter(i => i.kind === 'event'); if (ev.length) lines.push(`События: ${ev.map(e => `${e.start || 'весь день'} ${e.title}`).join('; ')}`);
+  }
+  return lines.join('\n');
+}
+export const dayHasContent = (k) => { const j = S.get('journal', k); return !!(j && (j.text || Object.values(j.answers || {}).some(Boolean) || (j.gratitude || []).some(Boolean) || (j.mood && (j.emotions || []).length))); };
+
+export function periodText(days, end) {
+  const t = end && end < today() ? end : today(), from = addDays(end || today(), -(days - 1));
+  const out = [`Период: ${from} — ${t} (${days} дн.)`];
+  const js = S.all('journal').filter(j => j.date >= from && j.date <= t).sort((a, b) => a.date.localeCompare(b.date));
+  const mm = js.filter(j => j.mood);
+  if (mm.length) out.push(`Среднее настроение: ${(mm.reduce((s, j) => s + j.mood, 0) / mm.length).toFixed(1)}/5 по ${mm.length} дням`);
+  const done = S.tasks().filter(x => x.doneAt && new Date(x.doneAt) >= new Date(from + 'T00:00') && new Date(x.doneAt) <= new Date(t + 'T23:59'));
+  out.push(`Выполнено задач: ${done.length}`);
+  out.push(`Минут в фокусе: ${S.focusMinutes(from, t)}`);
+  const hs = S.habits();
+  if (hs.length) {
+    const ds = Array.from({ length: days }, (_, i) => addDays(from, i));
+    out.push('Привычки (выполнено дней): ' + hs.map(h => `${h.name} ${ds.filter(d => S.habitDone(h, d)).length}/${days}`).join(', '));
+  }
+  const open = S.tasks().filter(x => !S.isDone(x) && x.due && x.due < t);
+  if (open.length) out.push(`Просрочено задач: ${open.length}`);
+  out.push('\nДневник по дням:');
+  for (const j of js) {
+    const bits = [j.date, j.mood ? `настр. ${j.mood}/5` : '', j.energy ? `энерг. ${j.energy}/10` : '', (j.emotions || []).join(', '), j.answers?.good ? `получилось: ${j.answers.good}` : '', j.answers?.worry ? `беспокоит: ${j.answers.worry}` : '', j.text ? `мысли: ${j.text.slice(0, 400)}` : ''].filter(Boolean);
+    out.push('- ' + bits.join(' · '));
+  }
+  return out.join('\n');
+}
+
+function pageContext() {
+  const r = (location.hash.replace(/^#\/?/, '') || 'today').split('?')[0];
+  const t = today();
+  const P = 'Проекты: ' + (S.projects().map(p => `${p.name} [${p.id}]`).join(', ') || 'нет');
+  switch (r) {
+    case 'today': {
+      const items = S.itemsForDay(t);
+      return ['Открыт экран «Сегодня».', P, dayText(t), 'Расписание:', ...items.map(i => `- ${i.start || 'весь день'}–${i.end || ''} ${i.title} (${i.kind === 'task' ? 'задача' : 'событие'})`), 'Задачи на сегодня:', ...S.tasksForDay(t).map(taskLine),
+        'Главные 3: ' + (S.dayDoc(t).top3 || []).map(id => S.get('tasks', id)?.title).filter(Boolean).join('; ')].join('\n');
+    }
+    case 'tasks': {
+      const list = S.tasks().filter(x => ui.taskProject === 'all' || x.projectId === ui.taskProject);
+      const open = ui.openTask && S.get('tasks', ui.openTask);
+      return [`Открыт экран «Задачи»${ui.taskProject !== 'all' ? `, проект «${prj(ui.taskProject)}»` : ''}.`, P, `Колонки: ${S.settings().columns.map(c => `${c.name} (${c.id})`).join(', ')}`,
+        open ? `\nОТКРЫТАЯ ЗАДАЧА [${open.id}]: ${open.title}\nОписание: ${open.description || '—'}\nПодзадачи: ${(open.subtasks || []).map(s => (s.done ? '✓ ' : '') + s.title).join('; ') || 'нет'}\nКомментарии: ${(open.comments || []).map(c => c.text).join(' | ') || 'нет'}\n` : '',
+        'Задачи:', ...list.slice(0, 120).map(taskLine)].join('\n');
+    }
+    case 'calendar': {
+      const days = ui.calView === 'day' ? [ui.calDate] : weekDays(ui.calDate);
+      return ['Открыт «Календарь».', P, ...days.map(k => `${fmtDayWd(k)} (${k}): ` + (S.itemsForDay(k).map(i => `${i.start || 'весь день'}–${i.end || ''} ${i.title}`).join('; ') || 'свободно')),
+        'Незапланированные задачи:', ...S.tasks().filter(x => !S.isDone(x) && !x.scheduled).slice(0, 40).map(x => taskLine(x) + (x.estimate ? ` · оценка ${x.estimate} мин` : ''))].join('\n');
+    }
+    case 'mindmap': {
+      const m = S.get('mindmaps', ui.mindmap) || S.all('mindmaps')[0];
+      if (!m) return 'Открыт «Майндмап», карт нет.';
+      const lines = [`Открыт «Майндмап»: карта «${m.title}» [${m.id}]${m.projectId ? `, проект «${prj(m.projectId)}»` : ''}. Структура (id узла в скобках):`];
+      const walk = (pid, d) => m.nodes.filter(n => n.parent === pid).forEach(n => { lines.push(`${'  '.repeat(d)}- ${n.emoji || ''}${n.text} [${n.id}]${n.taskId ? ' (есть задача)' : ''}${n.done ? ' ✓' : ''}`); walk(n.id, d + 1); });
+      const root = m.nodes.find(n => !n.parent); lines.push(`${root.text} [${root.id}]`); walk(root.id, 1);
+      return lines.join('\n') + '\n' + P;
+    }
+    case 'habits': case 'goals': {
+      const hs = S.habits();
+      return ['Открыт экран «Привычки и цели».', 'Привычки (последние 14 дней):', ...hs.map(h => `- ${h.name}: серия ${S.habitStreak(h)}, лучшая ${S.habitBest(h)}, за 14 дней ${Array.from({ length: 14 }, (_, i) => addDays(t, -i)).filter(d => S.habitDone(h, d)).length}/14`),
+        'Цели:', ...S.all('goals').filter(g => !g.archived).map(g => `- ${g.title}: прогресс ${Math.round(S.goalProgress(g) * 100)}%${g.deadline ? `, срок ${g.deadline}` : ''}; этапы: ${(g.milestones || []).map(m => (m.done ? '✓' : '○') + m.title).join(', ')}`)].join('\n');
+    }
+    case 'journal': return ['Открыт «Дневник».', dayText(ui.journalDate || t), '\nКонтекст последних 14 дней:', periodText(14)].join('\n');
+    case 'focus': return ['Открыт «Фокус» (помодоро).', `Сегодня в фокусе: ${S.focusMinutes(t, t)} мин.`, 'Задачи на сегодня:', ...S.tasksForDay(t).map(taskLine)].join('\n');
+    case 'review': return ['Открыт «Обзор недели».', periodText(7)].join('\n');
+    default: return 'Открыт экран настроек.';
+  }
+}
+
+function systemMessage() {
+  const s = cfg();
+  return [(s.aiPrompt || DEFAULT_PROMPT), `\nСегодня ${fmtDayWd(today())} (${today()}), время ${toHM(new Date().getHours() * 60 + new Date().getMinutes())}. Пользователя зовут ${s.name || ''}.`, ACTIONS_HELP, '\n=== ЧТО СЕЙЧАС НА ЭКРАНЕ ===\n' + pageContext()].join('\n');
+}
+
+// ---------- actions ----------
+function parseActions(text) {
+  const m = text.match(/```ritm-actions\s*([\s\S]*?)```/);
+  if (!m) return null;
+  try { const a = JSON.parse(m[1]); return Array.isArray(a) ? a : [a]; } catch (e) { return null; }
+}
+function describe(a) {
+  const T = (id) => S.get('tasks', id)?.title || 'задача';
+  switch (a.type) {
+    case 'create_task': return `Создать задачу «${a.title}»${a.due ? ` на ${fmtShort(a.due)}` : ''}${(a.subtasks || []).length ? ` (+${a.subtasks.length} подзадач)` : ''}`;
+    case 'add_subtasks': return `Добавить ${a.items?.length || 0} подзадач к «${T(a.taskId)}»`;
+    case 'update_task': return `Изменить «${T(a.taskId)}»${a.due ? `: срок ${fmtShort(a.due)}` : ''}${a.status ? `, статус ${a.status}` : ''}`;
+    case 'schedule_task': return `Запланировать «${T(a.taskId)}» на ${fmtShort(a.date)} ${a.start}`;
+    case 'create_event': return `Событие «${a.title}» ${fmtShort(a.date)} ${a.start || ''}`;
+    case 'add_mindmap_nodes': return `Добавить ${a.items?.length || 0} веток в майндмап`;
+    case 'create_habit': return `Новая привычка «${a.name}»`;
+    case 'create_goal': return `Новая цель «${a.title}»`;
+    default: return `Неизвестное действие ${a.type}`;
+  }
+}
+function apply(list) {
+  let n = 0;
+  for (const a of list) {
+    try {
+      if (a.type === 'create_task') { S.put('tasks', { title: a.title, projectId: S.project(a.projectId) ? a.projectId : '', due: a.due || null, priority: +a.priority || 0, status: 'planned', description: a.description || '', tags: [], comments: [], subtasks: (a.subtasks || []).map(x => ({ id: uid(), title: String(x), done: false })), order: Date.now() + n }, true); n++; }
+      if (a.type === 'add_subtasks') { const t = S.get('tasks', a.taskId); if (t) { t.subtasks = [...(t.subtasks || []), ...(a.items || []).map(x => ({ id: uid(), title: String(x), done: false }))]; S.put('tasks', t, true); n++; } }
+      if (a.type === 'update_task') { const t = S.get('tasks', a.taskId); if (t) { if (a.due) t.due = a.due; if (a.priority != null) t.priority = +a.priority; if (a.status) { t.status = a.status; t.doneAt = a.status === 'done' ? Date.now() : null; } S.put('tasks', t, true); n++; } }
+      if (a.type === 'schedule_task') { const t = S.get('tasks', a.taskId); if (t) { t.scheduled = { date: a.date, start: a.start, duration: +a.duration || t.estimate || 30 }; S.put('tasks', t, true); n++; } }
+      if (a.type === 'create_event') { S.put('events', { title: a.title, date: a.date, start: a.start || '', end: a.end || (a.start ? toHM(toMin(a.start) + 60) : ''), allDay: !a.start, remind: 15 }, true); n++; }
+      if (a.type === 'create_habit') { S.put('habits', { name: a.name, icon: 'check_circle', color: 'sage', target: +a.target || 1, unit: a.unit || '', log: {}, order: Date.now() }, true); n++; }
+      if (a.type === 'create_goal') { S.put('goals', { title: a.title, kind: 'milestones', color: 'sage', milestones: (a.milestones || []).map(x => ({ id: uid(), title: String(x), done: false })) }, true); n++; }
+      if (a.type === 'add_mindmap_nodes') {
+        const m = S.get('mindmaps', a.mapId) || S.get('mindmaps', ui.mindmap); if (!m) continue;
+        const parent = m.nodes.find(x => x.id === a.parentId) || m.nodes.find(x => !x.parent);
+        const root = m.nodes.find(x => !x.parent);
+        const add = (pnode, items, depth) => items.forEach((it, i) => {
+          const text = typeof it === 'string' ? it : it.text;
+          const dir = Math.sign(pnode.x - root.x) || (i % 2 ? -1 : 1);
+          const kids = m.nodes.filter(x => x.parent === pnode.id).length;
+          const node = { id: uid(), parent: pnode.id, text, x: Math.round(pnode.x + dir * (pnode.parent ? 230 : 320)), y: Math.round(pnode.y + (kids - (items.length - 1) / 2) * 70) };
+          if (!pnode.parent) { const ang = (kids * 2.399) % (Math.PI * 2); node.x = Math.round(pnode.x + Math.cos(ang) * 320); node.y = Math.round(pnode.y + Math.sin(ang) * 200); }
+          m.nodes.push(node);
+          if (it.children) add(node, it.children, depth + 1);
+        });
+        add(parent, a.items || [], 1); S.put('mindmaps', m, true); n++;
+      }
+    } catch (e) { console.warn(e); }
+  }
+  S.emit();
+  toast(n ? `Готово: применено действий — ${n}` : 'Не удалось применить действия');
+}
+
+// ---------- tiny markdown ----------
+export function md(text) {
+  text = text.replace(/```ritm-actions[\s\S]*?(```|$)/g, '').trim();
+  const lines = esc(text).split('\n');
+  let html = '', list = null;
+  const inline = (s) => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<i>$2</i>').replace(/`([^`]+)`/g, '<code class="bg-subtle px-1 rounded text-[12px]">$1</code>');
+  for (const l of lines) {
+    const ul = l.match(/^\s*[-*•]\s+(.*)/), ol = l.match(/^\s*\d+[.)]\s+(.*)/), h = l.match(/^#{1,4}\s+(.*)/);
+    if (ul || ol) { const tag = ul ? 'ul' : 'ol'; if (list !== tag) { if (list) html += `</${list}>`; html += `<${tag} class="${tag === 'ul' ? 'list-disc' : 'list-decimal'} pl-5 my-1 space-y-0.5">`; list = tag; } html += `<li>${inline((ul || ol)[1])}</li>`; continue; }
+    if (list) { html += `</${list}>`; list = null; }
+    if (h) html += `<div class="font-semibold mt-2 mb-1">${inline(h[1])}</div>`;
+    else if (l.trim()) html += `<p class="my-1">${inline(l)}</p>`;
+  }
+  if (list) html += `</${list}>`;
+  return html;
+}
+
+// ---------- chat panel ----------
+const chat = { open: false, msgs: [], busy: false, ctrl: null };
+try { chat.msgs = JSON.parse(localStorage.getItem('ritm-ai-chat') || '[]'); } catch (e) { }
+const saveChat = () => { try { localStorage.setItem('ritm-ai-chat', JSON.stringify(chat.msgs.slice(-40))); } catch (e) { } };
+
+const SUGGEST = {
+  today: ['Помоги спланировать остаток дня', 'Что из задач главное сегодня?', 'Я устала — что можно отложить?'],
+  tasks: ['Разбей открытую задачу на шаги', 'Расставь приоритеты по задачам', 'Что просрочено и как это разгрести?'],
+  calendar: ['Распредели незапланированные задачи по неделе', 'Не перегружена ли неделя?', 'Где окна для отдыха?'],
+  mindmap: ['Проанализируй карту — что упущено?', 'Предложи следующие шаги по каждой ветке', 'Добавь идеи в карту'],
+  habits: ['Как удержать привычки, которые проседают?', 'Какую привычку добавить для энергии?'],
+  goals: ['Разбей цель на этапы', 'Реалистичны ли сроки целей?'],
+  journal: ['Проанализируй мою неделю', 'Проанализируй месяц', 'Какие паттерны ты видишь в настроении?'],
+  focus: ['Помоги начать — я прокрастинирую', 'Что сделать за следующие 25 минут?'],
+  review: ['Подведи итоги недели', 'Сформулируй 3 приоритета на следующую неделю'],
+};
+const routeName = () => ({ today: 'Сегодня', calendar: 'Календарь', tasks: 'Задачи', mindmap: 'Майндмап', habits: 'Привычки', goals: 'Цели', journal: 'Дневник', focus: 'Фокус', review: 'Обзор недели', settings: 'Настройки' })[(location.hash.replace(/^#\/?/, '') || 'today').split('?')[0]] || 'Сегодня';
+
+export function chatPanel() {
+  if (!chat.open) return '';
+  const r = (location.hash.replace(/^#\/?/, '') || 'today').split('?')[0];
+  const sugg = SUGGEST[r] || SUGGEST.today;
+  return `<div class="fixed top-0 right-0 bottom-0 w-[440px] max-w-[96vw] z-40 bg-card border-l border-line shadow-pop flex flex-col slide-in" data-ai-panel>
+    <div class="h-16 shrink-0 flex items-center justify-between px-5 border-b border-line">
+      <div class="flex items-center gap-3"><span class="w-9 h-9 rounded-full bg-primary-c text-on-primary-c flex items-center justify-center">${ic('auto_awesome', 'text-[20px]', true)}</span>
+        <div><div class="text-title">Ассистент</div><div class="text-[11px] text-muted">видит экран «${routeName()}»</div></div></div>
+      <div class="flex"><button class="icon-btn" data-act="ai-clear" title="Новый разговор">${ic('edit_square')}</button><button class="icon-btn" data-act="ai-close" title="Закрыть (Esc)">${ic('close')}</button></div>
+    </div>
+    <div class="flex-1 overflow-y-auto scroll-thin px-5 py-4 flex flex-col gap-4" data-ai-msgs data-keep-scroll="ai">
+      ${!aiReady() ? `<div class="rounded-md t-peach p-4 text-sm2">Чтобы ассистент заработал, добавьте API-ключ DeepSeek в <a href="#/settings" class="underline font-semibold">Настройках</a>.</div>` : ''}
+      ${chat.msgs.length ? '' : `<div class="text-sm2 text-muted text-center py-6">Спросите что угодно о том, что сейчас на экране. Ассистент может предложить действия — создать задачи, разбить их на шаги, дополнить майндмап.</div>`}
+      ${chat.msgs.map((m, i) => m.role === 'user'
+    ? `<div class="self-end max-w-[85%] rounded-2xl rounded-br-sm bg-primary text-on-primary px-4 py-2.5 text-sm2 whitespace-pre-wrap">${esc(m.content)}</div>`
+    : `<div class="self-start max-w-[95%] text-sm2 leading-relaxed ${m.error ? 'text-danger' : ''}">${m.error ? esc(m.content) : md(m.content) || '<span class="inline-flex gap-1"><span class="w-1.5 h-1.5 rounded-full bg-muted animate-bounce"></span><span class="w-1.5 h-1.5 rounded-full bg-muted animate-bounce [animation-delay:.15s]"></span><span class="w-1.5 h-1.5 rounded-full bg-muted animate-bounce [animation-delay:.3s]"></span></span>'}
+        ${(() => { const a = !m.error && !chat.busy && parseActions(m.content); return a ? `<div class="mt-2 rounded-md border border-line bg-subtle/60 p-3"><div class="text-label text-muted mb-1.5">Предложенные действия</div>${a.map(x => `<div class="flex gap-2 py-0.5">${ic('chevron_right', 'text-[16px] text-primary')}${esc(describe(x))}</div>`).join('')}
+          ${m.applied ? `<div class="text-label text-primary mt-2">${ic('check', 'text-[14px]')} Применено</div>` : `<button class="btn-primary !h-8 mt-2" data-act="ai-apply" data-i="${i}">Применить</button>`}</div>` : ''; })()}</div>`).join('')}
+    </div>
+    <div class="px-4 pb-4 pt-2 border-t border-line">
+      <div class="flex gap-1.5 flex-wrap mb-2">${sugg.map(s => `<button class="pill border border-line text-muted hover:text-ink hover:border-outline !py-1" data-act="ai-suggest" data-t="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+      <form class="flex items-end gap-2" data-ai-form>
+        <textarea rows="1" class="inp !py-2.5 resize-none max-h-40" placeholder="Напишите сообщение… (Enter — отправить)" data-ai-input></textarea>
+        ${chat.busy ? `<button type="button" class="btn-ghost !h-11 !w-11 !px-0" data-act="ai-stop" title="Остановить">${ic('stop')}</button>` : `<button class="btn-primary !h-11 !w-11 !px-0">${ic('arrow_upward')}</button>`}
+      </form>
+    </div>
+  </div>`;
+}
+
+// rendered into its own root so typing in the page and in the chat don't block each other
+export function renderChat() {
+  const root = document.getElementById('ai-root'); if (!root) return;
+  const old = root.querySelector('[data-ai-input]');
+  const keep = old ? { v: old.value, focus: document.activeElement === old, a: old.selectionStart, b: old.selectionEnd } : null;
+  const oldBox = root.querySelector('[data-ai-msgs]');
+  const stick = !oldBox || oldBox.scrollHeight - oldBox.scrollTop - oldBox.clientHeight < 60;
+  const prevTop = oldBox ? oldBox.scrollTop : 0;
+  const wasOpen = !!oldBox;
+  root.innerHTML = chatPanel();
+  if (wasOpen) root.querySelectorAll('.slide-in').forEach(el => el.classList.remove('slide-in'));
+  const ta = root.querySelector('[data-ai-input]');
+  if (ta && keep) { ta.value = keep.v; if (keep.focus) { ta.focus(); try { ta.setSelectionRange(keep.a, keep.b); } catch (e) { } } }
+  const box = root.querySelector('[data-ai-msgs]');
+  if (box) box.scrollTop = stick ? box.scrollHeight : prevTop;
+  mountChat();
+}
+function mountChat() {
+  const panel = document.querySelector('[data-ai-panel]'); if (!panel) return;
+  const f = panel.querySelector('[data-ai-form]'), ta = panel.querySelector('[data-ai-input]');
+  ta.addEventListener('input', () => { ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight) + 'px'; });
+  ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); f.requestSubmit(); } });
+  f.onsubmit = (e) => { e.preventDefault(); const v = ta.value.trim(); if (!v || chat.busy) return; ta.value = ''; send(v); };
+  if (chat.justOpened) { chat.justOpened = false; setTimeout(() => ta.focus(), 30); }
+}
+
+export async function send(text, { system } = {}) {
+  chat.open = true;
+  chat.msgs.push({ role: 'user', content: text });
+  const reply = { role: 'assistant', content: '' };
+  chat.msgs.push(reply);
+  chat.busy = true; S.emit();
+  chat.ctrl = new AbortController();
+  const history = chat.msgs.slice(0, -1).filter(m => !m.error).slice(-16).map(m => ({ role: m.role, content: m.content }));
+  try {
+    await aiStream([{ role: 'system', content: system || systemMessage() }, ...history], (d, full) => {
+      reply.content = full;
+      const box = document.querySelector('[data-ai-msgs]');
+      const last = box && box.lastElementChild;
+      if (last) { last.innerHTML = md(full); box.scrollTop = box.scrollHeight; }
+    }, { signal: chat.ctrl.signal });
+    if (!reply.content) reply.content = '(пустой ответ)';
+  } catch (e) {
+    if (e.name === 'AbortError') reply.content += reply.content ? '\n\n_(остановлено)_' : '(остановлено)';
+    else { reply.content = e.message || 'Ошибка'; reply.error = true; }
+  }
+  chat.busy = false; saveChat(); S.emit();
+}
+
+export const isChatOpen = () => chat.open;
+export function openChat(prefill) { if (!chat.open) chat.justOpened = true; chat.open = true; S.emit(); if (prefill) setTimeout(() => send(prefill), 50); }
+
+act('ai-open', () => { chat.open = !chat.open; chat.justOpened = chat.open; S.emit(); });
+act('ai-close', () => { chat.open = false; S.emit(); });
+act('ai-clear', () => { if (chat.ctrl) chat.ctrl.abort(); chat.msgs = []; saveChat(); S.emit(); });
+act('ai-stop', () => chat.ctrl && chat.ctrl.abort());
+act('ai-suggest', (el) => { if (!chat.busy) send(el.dataset.t); });
+act('ai-apply', (el) => { const m = chat.msgs[+el.dataset.i]; const a = parseActions(m.content); if (a) { apply(a); m.applied = true; saveChat(); S.emit(); } });
+export const closeChat = () => { if (chat.open) { chat.open = false; S.emit(); return true; } return false; };
+
+// ---------- journal summary ----------
+const generating = new Set();
+export function journalSummaryState(k) { return generating.has(k) ? 'busy' : null; }
+export async function summarizeDay(k, force) {
+  const j = S.journalDoc(k);
+  if (generating.has(k) || (!force && j.ai?.text)) return;
+  if (!aiReady()) return;
+  generating.add(k); S.emit();
+  try {
+    const s = cfg();
+    const text = await aiOnce([
+      { role: 'system', content: (s.aiPrompt || DEFAULT_PROMPT) + `\nПользователя зовут ${s.name || ''}.` },
+      { role: 'user', content: `${s.aiJournalPrompt || DEFAULT_JOURNAL_PROMPT}\n\nДанные дня:\n${dayText(k)}` },
+    ], { temperature: 0.6 });
+    const cur = S.journalDoc(k);
+    cur.ai = { text: text.replace(/```ritm-actions[\s\S]*?```/g, '').trim(), at: Date.now() };
+    S.put('journal', cur, true);
+  } catch (e) { toast('ИИ: ' + e.message); }
+  generating.delete(k); S.emit();
+}
+// automatic: a filled past day without summary (or today after 20:00)
+export function maybeAutoSummary(k) {
+  const s = cfg();
+  if (!aiReady() || s.aiAutoSummary === false) return;
+  const j = S.get('journal', k);
+  if (!j || j.ai?.text || !dayHasContent(k)) return;
+  if (k < today() || (k === today() && new Date().getHours() >= 20)) summarizeDay(k);
+}
+
+// ---------- period analysis (week / month) ----------
+export function analyzePeriod(days) {
+  const label = days <= 7 ? 'неделю' : 'месяц';
+  openChat();
+  send(`Проанализируй мою ${label}: настроение, энергия, привычки, продуктивность. Какие паттерны и связи ты видишь? Что меня поддерживает, что истощает? Дай 3 мягкие рекомендации на следующий период.`, {
+    system: (cfg().aiPrompt || DEFAULT_PROMPT) + `\nСегодня ${today()}.\n\n=== ДАННЫЕ ЗА ${label.toUpperCase()} ===\n` + periodText(days),
+  });
+}
+
+export async function weekAnalysis(weekKey, onDone) {
+  const end = addDays(weekKey, 6);
+  const s = cfg();
+  return aiOnce([
+    { role: 'system', content: (s.aiPrompt || DEFAULT_PROMPT) + `\nПользователя зовут ${s.name || ''}.` },
+    { role: 'user', content: `Подведи итоги недели ${weekKey} — ${end} как психолог и коуч: 1) общая картина (настроение, энергия, продуктивность); 2) что получилось и что поддерживало; 3) что истощало или мешало; 4) три конкретных приоритета/шага на следующую неделю. Коротко, тёплым языком, можно маркированными пунктами.\n\nДанные:\n${periodText(7, end)}` },
+  ], { temperature: 0.6 });
+}

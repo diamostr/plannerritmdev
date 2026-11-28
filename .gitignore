@@ -1,0 +1,6 @@
+node_modules/
+build/
+server/dist/
+data/
+*.download
+.DS_Store
