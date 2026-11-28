@@ -245,7 +245,6 @@ input[type=range]{accent-color:rgb(var(--primary))}
 .tiffany .seg>button.on{background:#0ABAB5;color:#03302E;box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 1px 3px rgba(6,90,86,.35)}
 .tiffany .inp{border-radius:3px;background:#fff;box-shadow:inset 0 1px 2px rgba(6,70,67,.10)}
 .tiffany .menu{border-radius:4px}
-.tiffany aside,.tiffany [data-sidebar]{background-image:var(--velvet)}
 .tiffany .nav-item{border-radius:0;text-transform:uppercase;letter-spacing:.12em;font-size:12.5px;font-weight:500;color:#1F3B3A}
 .tiffany .nav-item .ms{color:#2F5A58}
 .tiffany .nav-item.on{background:#fff;border-color:transparent;border-left:3px solid #0ABAB5;padding-left:9px;color:#08201F;box-shadow:0 1px 2px rgba(6,70,67,.10),0 6px 14px -10px rgba(6,90,86,.4)}
@@ -306,3 +305,24 @@ input[type=range]{accent-color:rgb(var(--primary))}
 /* подсветка раздела настроек при переходе */
 .flash-hl{animation:flash-hl 1.6s ease-out}
 @keyframes flash-hl{0%,30%{box-shadow:0 0 0 3px rgb(var(--primary) / .55)}100%{box-shadow:0 0 0 3px rgb(var(--primary) / 0)}}
+
+/* «Бирюза»: боковая панель — бирюзовый бархат (ворс + отлив) */
+.tiffany aside{font-weight:600;--ink:2 31 30;--muted:8 70 67;--line:4 120 115;--outline:3 90 86;
+  background-color:#0ABAB5;color:#032826;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='v'><feTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.05  0 0 0 0 0.35  0 0 0 0 0.33  0 0 0 .38 0'/></filter><rect width='100%' height='100%' filter='url(%23v)'/></svg>"),url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='260' height='260'><filter id='w'><feTurbulence type='fractalNoise' baseFrequency='.012 .09' numOctaves='3' seed='4' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .55 -.18'/></filter><rect width='100%' height='100%' filter='url(%23w)'/></svg>"),
+    linear-gradient(115deg,rgba(255,255,255,.20) 0%,rgba(255,255,255,0) 28%,rgba(0,60,58,.06) 55%,rgba(255,255,255,.12) 78%,rgba(0,50,48,.10) 100%),
+    radial-gradient(140% 60% at 0% 0%,rgba(255,255,255,.22),transparent 60%);
+  background-blend-mode:multiply,soft-light,normal,normal;
+  border-right:1px solid rgba(0,70,67,.35);box-shadow:inset -10px 0 18px -12px rgba(0,50,48,.45),inset 1px 0 0 rgba(255,255,255,.25)}
+.tiffany aside .text-h2{color:#03302E;text-shadow:0 1px 0 rgba(255,255,255,.25)}
+.tiffany aside .nav-item{color:#021F1E;font-weight:600}
+.tiffany aside .nav-item .ms{color:#032E2C}
+.tiffany aside .nav-item:hover{background:rgba(255,255,255,.18)}
+.tiffany aside .nav-item.on{background:#FBFFFE;border-left-color:#03302E;box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 2px 6px rgba(0,50,48,.35)}
+.tiffany aside .text-muted{color:#033A37}
+.tiffany aside .border-line{border-color:rgba(0,70,67,.28)}
+.tiffany aside button[data-act="search"]{background:rgba(255,255,255,.88);border-color:transparent;color:#1F4544;box-shadow:inset 0 1px 2px rgba(0,50,48,.25)}
+.tiffany aside .logo-mark{background:#FBFFFE;color:#06847F;box-shadow:0 2px 6px rgba(0,50,48,.35)}
+.tiffany aside .icon-btn{color:#03302E}
+.tiffany aside .icon-btn:hover{background:rgba(255,255,255,.2)}
+.tiffany aside a[data-go].bg-card{background:#FBFFFE}
