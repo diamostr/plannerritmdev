@@ -22,7 +22,7 @@ import (
 var distFS embed.FS
 
 const port = 17321
-const appVersion = "1.6.2"
+const appVersion = "1.6.3"
 
 var quitCh = make(chan struct{}, 1)
 
@@ -358,6 +358,13 @@ func main() {
 	cleanupAfterUpdate()
 	if len(os.Args) > 1 && os.Args[1] == "--after-update" {
 		time.Sleep(1500 * time.Millisecond) // let the previous version release the port
+		// the previous version may still be closing and keep its .old file locked — retry for a while
+		go func() {
+			for i := 0; i < 30; i++ {
+				time.Sleep(2 * time.Second)
+				cleanupAfterUpdate()
+			}
+		}()
 	}
 	dir := dataDir()
 	if lf, err := os.OpenFile(filepath.Join(dir, "ritm.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644); err == nil {
