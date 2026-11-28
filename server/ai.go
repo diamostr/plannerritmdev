@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -11,9 +12,74 @@ import (
 
 // AI proxy: the browser can't call the DeepSeek API directly (CORS), so the local server forwards requests.
 type aiReq struct {
-	Base string          `json:"base"`
-	Key  string          `json:"key"`
-	Body json.RawMessage `json:"body"`
+	Provider string          `json:"provider"` // deepseek (default, any OpenAI-compatible) | openrouter | gigachat | ollama
+	Base     string          `json:"base"`
+	Key      string          `json:"key"`
+	Scope    string          `json:"scope"` // GigaChat: GIGACHAT_API_PERS | GIGACHAT_API_B2B | GIGACHAT_API_CORP
+	Body     json.RawMessage `json:"body"`
+}
+
+// aiTarget resolves the provider into a base URL, auth header and HTTP client.
+func aiTarget(r *http.Request, in aiReq) (base, auth string, client *http.Client, code int, msg string) {
+	client = aiClient
+	switch in.Provider {
+	case "ollama":
+		base = strings.TrimRight(strings.TrimSpace(in.Base), "/")
+		if base == "" {
+			base = "http://127.0.0.1:11434"
+		}
+		if !strings.HasSuffix(base, "/v1") {
+			base += "/v1"
+		}
+		if !strings.HasPrefix(base, "http://127.0.0.1") && !strings.HasPrefix(base, "http://localhost") && !strings.HasPrefix(base, "https://") {
+			return "", "", nil, 400, "Адрес Ollama должен быть http://127.0.0.1:… или https://…"
+		}
+		if k := strings.TrimSpace(in.Key); k != "" {
+			auth = "Bearer " + k
+		}
+		return
+	case "gigachat":
+		if strings.TrimSpace(in.Key) == "" {
+			return "", "", nil, 400, "Не указан ключ авторизации GigaChat"
+		}
+		tok, err := gigaToken(r, strings.TrimSpace(in.Key), in.Scope)
+		if err != nil {
+			return "", "", nil, 401, err.Error()
+		}
+		return gigaAPI, "Bearer " + tok, gigaClient(), 0, ""
+	case "openrouter":
+		base = "https://openrouter.ai/api/v1"
+	default:
+		base = aiBase(in.Base)
+	}
+	if strings.TrimSpace(in.Key) == "" {
+		return "", "", nil, 400, "Не указан API-ключ"
+	}
+	if !strings.HasPrefix(base, "https://") {
+		return "", "", nil, 400, "Адрес API должен начинаться с https://"
+	}
+	return base, "Bearer " + strings.TrimSpace(in.Key), client, 0, ""
+}
+
+func aiHeaders(req *http.Request, in aiReq, auth string) {
+	if auth != "" {
+		req.Header.Set("Authorization", auth)
+	}
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	if in.Provider == "openrouter" {
+		req.Header.Set("HTTP-Referer", "https://github.com/diamostr/plannerritmdev")
+		req.Header.Set("X-Title", "Ritm planner")
+	}
+}
+
+func aiConnErr(in aiReq, err error) string {
+	if in.Provider == "ollama" {
+		return "Ollama не отвечает. Установите её с ollama.com и запустите, затем скачайте модель (например, ollama pull qwen3:8b)"
+	}
+	if in.Provider == "gigachat" && strings.Contains(err.Error(), "certificate") {
+		return "Не удалось проверить сертификат GigaChat. Установите сертификат НУЦ Минцифры (gosuslugi.ru/crt) или проверьте интернет: " + err.Error()
+	}
+	return "Нет соединения с сервисом ИИ: " + err.Error()
 }
 
 func aiBase(b string) string {
@@ -34,21 +100,25 @@ func aiHandlers(mux *http.ServeMux) {
 			return
 		}
 		var in aiReq
-		if err := json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&in); err != nil || in.Key == "" {
-			writeAIError(w, 400, "Не указан API-ключ")
+		if err := json.NewDecoder(io.LimitReader(r.Body, 8<<20)).Decode(&in); err != nil {
+			writeAIError(w, 400, "Неверный запрос")
 			return
 		}
-		if !strings.HasPrefix(aiBase(in.Base), "https://") {
-			writeAIError(w, 400, "Адрес API должен начинаться с https://")
+		base, auth, client, code, msg := aiTarget(r, in)
+		if code != 0 {
+			writeAIError(w, code, msg)
 			return
 		}
-		req, _ := http.NewRequestWithContext(r.Context(), http.MethodPost, aiBase(in.Base)+"/chat/completions", bytes.NewReader(in.Body))
+		req, _ := http.NewRequestWithContext(r.Context(), http.MethodPost, base+"/chat/completions", bytes.NewReader(in.Body))
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(in.Key))
-		resp, err := aiClient.Do(req)
+		aiHeaders(req, in, auth)
+		resp, err := client.Do(req)
 		if err != nil {
-			writeAIError(w, 502, "Нет соединения с сервисом ИИ: "+err.Error())
+			writeAIError(w, 502, aiConnErr(in, err))
 			return
+		}
+		if in.Provider == "gigachat" && resp.StatusCode == 401 {
+			gigaForget(strings.TrimSpace(in.Key))
 		}
 		defer resp.Body.Close()
 		if ct := resp.Header.Get("Content-Type"); ct != "" {
@@ -76,16 +146,28 @@ func aiHandlers(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("/api/ai/models", func(w http.ResponseWriter, r *http.Request) {
 		var in aiReq
-		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&in); err != nil || in.Key == "" {
-			writeAIError(w, 400, "Не указан API-ключ")
+		if err := json.NewDecoder(io.LimitReader(r.Body, 1<<20)).Decode(&in); err != nil {
+			writeAIError(w, 400, "Неверный запрос")
 			return
 		}
-		req, _ := http.NewRequestWithContext(r.Context(), http.MethodGet, aiBase(in.Base)+"/models", nil)
-		req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(in.Key))
-		c := http.Client{Timeout: 20 * time.Second}
-		resp, err := c.Do(req)
+		if in.Provider == "openrouter" && strings.TrimSpace(in.Key) == "" {
+			in.Key = "-" // the model list is public
+		}
+		base, auth, client, code, msg := aiTarget(r, in)
+		if code != 0 {
+			writeAIError(w, code, msg)
+			return
+		}
+		if in.Provider == "openrouter" && in.Key == "-" {
+			auth = ""
+		}
+		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+		defer cancel()
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, base+"/models", nil)
+		aiHeaders(req, in, auth)
+		resp, err := client.Do(req)
 		if err != nil {
-			writeAIError(w, 502, "Нет соединения с сервисом ИИ: "+err.Error())
+			writeAIError(w, 502, aiConnErr(in, err))
 			return
 		}
 		defer resp.Body.Close()

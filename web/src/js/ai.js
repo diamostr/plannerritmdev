@@ -1,4 +1,4 @@
-// DeepSeek (OpenAI-compatible) assistant: chat panel, page context, actions, journal summaries.
+// AI assistant (DeepSeek, OpenRouter, GigaChat, Ollama — all OpenAI-style chat): chat panel, page context, actions, journal summaries.
 import * as S from './store.js';
 import { esc, uid, today, addDays, weekStart, fmtDay, fmtShort, fmtDayWd, moodEmoji, toHM, toMin, weekDays } from './util.js';
 import { act, ic, ui, setUI, toast, navigate } from './ui.js';
@@ -35,20 +35,58 @@ const ACTIONS_HELP = `
 Используй только id, которые есть в данных. Не добавляй блок, если действий не нужно.`;
 
 const cfg = () => S.settings();
-export const aiReady = () => !!(cfg().aiKey || '').trim();
+
+// ---------- providers ----------
+export const PROVIDERS = {
+  deepseek: { name: 'DeepSeek', model: 'deepseek-flash', models: ['deepseek-flash', 'deepseek-v4-pro'], keyLabel: 'API-ключ', keyHint: 'platform.deepseek.com → API keys', placeholder: 'sk-…', where: 'серверы DeepSeek (Китай)', free: 'платно, но недорого' },
+  openrouter: { name: 'OpenRouter', model: 'openrouter/free', models: ['openrouter/free'], keyLabel: 'API-ключ', keyHint: 'openrouter.ai → Keys (бесплатно). Модели с «:free» в названии ничего не стоят: 50 запросов в день', placeholder: 'sk-or-…', where: 'OpenRouter и сервис выбранной модели', free: 'бесплатные модели :free' },
+  gigachat: { name: 'GigaChat', model: 'GigaChat-2', models: ['GigaChat-2', 'GigaChat-2-Pro', 'GigaChat-2-Max'], keyLabel: 'Ключ авторизации', keyHint: 'developers.sber.ru → Studio → проект GigaChat API → «Ключ авторизации». Freemium для физлиц бесплатный', placeholder: 'длинный ключ, оканчивается на ==', where: 'серверы Сбера (Россия)', free: 'Freemium для физлиц' },
+  ollama: { name: 'Ollama', model: '', models: [], keyLabel: '', keyHint: '', placeholder: '', where: '', free: 'бесплатно, на этом компьютере' },
+};
+export const provider = () => PROVIDERS[cfg().aiProvider] ? cfg().aiProvider : 'deepseek';
+export const providerName = () => PROVIDERS[provider()].name;
+// DeepSeek keeps the old top-level fields (aiKey/aiModel/aiBase) for compatibility; others live in aiCfg[provider]
+export function pcfg(p = provider()) {
+  const s = cfg();
+  if (p === 'deepseek') return { key: s.aiKey || '', model: s.aiModel || '', base: s.aiBase || '' };
+  return { key: '', model: '', base: '', scope: '', ...((s.aiCfg || {})[p] || {}) };
+}
+export function setPcfg(field, value, p = provider()) {
+  const s = cfg();
+  if (p === 'deepseek') { s[{ key: 'aiKey', model: 'aiModel', base: 'aiBase' }[field] || field] = value; }
+  else { s.aiCfg = s.aiCfg || {}; s.aiCfg[p] = { ...(s.aiCfg[p] || {}), [field]: value }; }
+  S.put('settings', s);
+}
+export const aiReady = () => provider() === 'ollama' ? !!pcfg().model : !!(pcfg().key || '').trim();
+export const notReadyText = () => provider() === 'ollama' ? 'Выберите модель Ollama в Настройках' : `Добавьте ${PROVIDERS[provider()].keyLabel.toLowerCase()} ${providerName()} в Настройках`;
+const reqBase = () => { const p = provider(), c = pcfg(); return { provider: p, base: c.base, key: (c.key || '').trim(), scope: c.scope || '' }; };
+export async function aiModels() {
+  const p = provider();
+  const r = await fetch('/api/ai/models', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(reqBase()) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error?.message || j.message || r.status);
+  let list = (j.data || j.models || []).map(m => m.id || m.name).filter(Boolean);
+  if (p === 'openrouter') list = ['openrouter/free', ...list.filter(id => id.endsWith(':free')).sort()];
+  if (p === 'gigachat') list = list.filter(id => !/embed/i.test(id));
+  return list;
+}
 
 // ---------- low-level call (streaming through the local server) ----------
 export async function aiStream(messages, onDelta, { signal, temperature = 0.7 } = {}) {
   const s = cfg();
-  if (!aiReady()) throw new Error('Добавьте API-ключ DeepSeek в Настройках');
-  const body = { model: s.aiModel || 'deepseek-flash', messages, stream: true, temperature };
-  if (!s.aiThinking) body.thinking = { type: 'disabled' };
-  const r = await fetch('/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ base: s.aiBase, key: s.aiKey, body }), signal });
+  if (!aiReady()) throw new Error(notReadyText());
+  const p = provider(), P = PROVIDERS[p];
+  const body = { model: pcfg().model || P.model, messages, stream: true, temperature };
+  if (p === 'deepseek' && !s.aiThinking) body.thinking = { type: 'disabled' };
+  if (p === 'gigachat') body.temperature = Math.max(0.01, temperature);
+  const r = await fetch('/api/ai/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...reqBase(), body }), signal });
   if (!r.ok) {
     let msg = `Ошибка ${r.status}`;
-    try { const j = await r.json(); msg = j.error?.message || msg; } catch (e) { }
-    if (r.status === 401) msg = 'Неверный API-ключ DeepSeek (401)';
-    if (r.status === 402) msg = 'На балансе DeepSeek закончились средства (402)';
+    try { const j = await r.json(); msg = j.error?.message || j.message || (typeof j.error === 'string' ? j.error : '') || msg; } catch (e) { }
+    if (r.status === 401 && p !== 'gigachat') msg = `Неверный ключ ${P.name} (401)`;
+    if (r.status === 402) msg = p === 'openrouter' ? 'Эта модель OpenRouter платная — выберите модель с «:free» (402)' : `На балансе ${P.name} закончились средства (402)`;
+    if (r.status === 429) msg = p === 'openrouter' ? 'OpenRouter: лимит бесплатных запросов (50 в день или перегрузка модели). Попробуйте позже или другую модель :free' : p === 'gigachat' ? 'GigaChat: слишком много запросов или закончились токены Freemium (429)' : `${P.name}: слишком много запросов (429)`;
+    if (r.status === 404 && p === 'ollama') msg = `В Ollama нет модели «${body.model}». Скачайте её: ollama pull ${body.model}`;
     if (r.status === 400 && /thinking/i.test(msg) && body.thinking) { s.aiThinking = true; S.put('settings', s, true); return aiStream(messages, onDelta, { signal, temperature }); }
     throw new Error(msg);
   }
@@ -274,11 +312,11 @@ export function chatPanel() {
   return `<div class="fixed top-0 right-0 bottom-0 w-[440px] max-w-[96vw] z-40 bg-card border-l border-line shadow-pop flex flex-col slide-in" data-ai-panel>
     <div class="h-16 shrink-0 flex items-center justify-between px-5 border-b border-line">
       <div class="flex items-center gap-3"><span class="w-9 h-9 rounded-full bg-primary-c text-on-primary-c flex items-center justify-center">${ic('auto_awesome', 'text-[20px]', true)}</span>
-        <div><div class="text-title">Ассистент</div><div class="text-[11px] text-muted">видит экран «${routeName()}»</div></div></div>
+        <div><div class="text-title">Ассистент</div><div class="text-[11px] text-muted">${esc(providerName())} · видит экран «${routeName()}»</div></div></div>
       <div class="flex"><button class="icon-btn" data-act="ai-clear" title="Новый разговор">${ic('edit_square')}</button><button class="icon-btn" data-act="ai-close" title="Закрыть (Esc)">${ic('close')}</button></div>
     </div>
     <div class="flex-1 overflow-y-auto scroll-thin px-5 py-4 flex flex-col gap-4" data-ai-msgs data-keep-scroll="ai">
-      ${!aiReady() ? `<div class="rounded-md t-peach p-4 text-sm2">Чтобы ассистент заработал, добавьте API-ключ DeepSeek в <a data-go="settings" class="underline font-semibold">Настройках</a>.</div>` : ''}
+      ${!aiReady() ? `<div class="rounded-md t-peach p-4 text-sm2">Чтобы ассистент заработал, подключите ИИ (DeepSeek, OpenRouter, GigaChat или Ollama) в <a data-go="settings" class="underline font-semibold">Настройках</a>.</div>` : ''}
       ${chat.msgs.length ? '' : `<div class="text-sm2 text-muted text-center py-6">Спросите что угодно о том, что сейчас на экране. Ассистент может предложить действия — создать задачи, разбить их на шаги, дополнить майндмап.</div>`}
       ${chat.msgs.map((m, i) => m.role === 'user'
     ? `<div class="self-end max-w-[85%] rounded-2xl rounded-br-sm bg-primary text-on-primary px-4 py-2.5 text-sm2 whitespace-pre-wrap">${esc(m.content)}</div>`
