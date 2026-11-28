@@ -65,7 +65,7 @@ function insight(entries) {
 function aiCard(k, j) {
   const busy = AI.journalSummaryState(k) === 'busy';
   const has = j.ai && j.ai.text;
-  if (!AI.aiReady()) return `<div class="mt-6 rounded-lg border border-dashed border-line p-4 text-sm2 text-muted flex items-center gap-3">${ic('auto_awesome', 'text-[20px] text-primary')}<span>Подключите ИИ в <a data-go="settings" class="underline">Настройках</a> — и после каждого заполненного дня здесь появится короткое резюме с позиции психолога и коуча.</span></div>`;
+  if (!AI.aiReady()) return `<div class="mt-6 rounded-lg border border-dashed border-line p-4 text-sm2 text-muted flex items-center gap-3">${ic('auto_awesome', 'text-[20px] text-primary')}<span>Подключите ИИ в <a data-act="go-settings" data-id="ai" class="underline cursor-pointer">Настройках</a> — и после каждого заполненного дня здесь появится короткое резюме с позиции психолога и коуча.</span></div>`;
   return `<div class="mt-6 rounded-lg t-sage p-5">
     <div class="flex items-center justify-between mb-2"><div class="flex items-center gap-2 text-title">${ic('auto_awesome', 'text-[20px]', true)}Взгляд психолога и коуча</div>
       ${has && !busy ? `<div class="flex gap-1"><button class="icon-btn !w-8 !h-8 !text-current" data-act="j-ai-chat" title="Обсудить в чате">${ic('forum', 'text-[18px]')}</button><button class="icon-btn !w-8 !h-8 !text-current" data-act="j-ai-sum" title="Обновить резюме">${ic('refresh', 'text-[18px]')}</button></div>` : ''}</div>

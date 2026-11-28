@@ -241,6 +241,18 @@ export function projectModal(id) {
 }
 
 export const navigate = (route) => { location.hash = '#/' + route; };
+// open Settings and scroll to a section (look, general, cal, ai, proj, data, upd, keys), with a short highlight
+export function goSettings(id) {
+  navigate('settings');
+  const go = (n) => {
+    const t = document.getElementById('set-' + id);
+    if (!t) { if (n < 40) setTimeout(() => go(n + 1), 50); return; }
+    t.scrollIntoView({ behavior: n ? 'smooth' : 'auto', block: 'start' });
+    const c = t.closest('.card'); if (c) { c.classList.remove('flash-hl'); void c.offsetWidth; c.classList.add('flash-hl'); setTimeout(() => c.classList.remove('flash-hl'), 1800); }
+  };
+  setTimeout(() => go(0), 40);
+}
+act('go-settings', (el) => goSettings(el.dataset.id || ''));
 
 // save a text file: browser download, or through the local server in the macOS window
 export async function download(name, text, type = 'text/plain') {

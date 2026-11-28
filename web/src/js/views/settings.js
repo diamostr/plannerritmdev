@@ -65,16 +65,21 @@ export default {
           const modelRow = row('Модель', `<div class="flex gap-2"><input class="inp w-56 font-mono text-[13px]" list="ai-models" value="${esc(c.model || P.model)}" placeholder="${p === 'ollama' ? 'нажмите ⟳' : ''}" data-change="set-ai-cfg" data-f="model"><datalist id="ai-models">${list.map(m => `<option value="${esc(m)}">`).join('')}</datalist><button class="btn-ghost !h-9" data-act="set-models" title="Загрузить список моделей">${ic('sync', 'text-[18px]')}</button></div>`,
             { deepseek: 'deepseek-flash — быстрая и недорогая, deepseek-v4-pro — умнее, но дороже', openrouter: 'openrouter/free сам выбирает свободную бесплатную модель. ⟳ — показать все модели :free', gigachat: 'GigaChat-2 (Lite) — 250 млн бесплатных токенов в год, Pro и Max умнее, но токенов меньше', ollama: 'Модели, скачанные в Ollama. ⟳ — обновить список' }[p]);
           const keyRow = P.keyLabel ? row(P.keyLabel, `<div class="flex gap-2"><input type="password" class="inp w-72 font-mono" value="${esc(c.key || '')}" placeholder="${esc(P.placeholder)}" data-change="set-ai-cfg" data-f="key" data-key-input><button class="icon-btn" data-act="set-showkey" title="Показать">${ic('visibility')}</button></div>`, P.keyHint) : '';
+          const G = AI.GUIDES[p];
+          const guide = `<div class="rounded-md border border-line bg-subtle/60 p-4 mb-3">
+            <div class="flex items-center gap-2 mb-2 text-body font-semibold">${ic('menu_book', 'text-[18px] text-primary')}Как подключить ${esc(P.name)}</div>
+            <ol class="list-decimal pl-5 space-y-1 text-sm2">${G.steps.map(t => `<li>${esc(t).replace(/(ollama pull [\w.:-]+)/g, '<span class="font-mono text-[12px] bg-card border border-line rounded px-1">$1</span>')}</li>`).join('')}</ol>
+            <div class="flex flex-wrap gap-2 mt-3">${G.links.map(([t, u], i) => `<button class="${i ? 'btn-ghost' : 'btn-primary'} !h-9" data-act="open-ext" data-url="${esc(u)}">${ic('open_in_new', 'text-[17px]')}${esc(t)}</button>`).join('')}</div>
+          </div>`;
           const privacy = p === 'ollama'
-            ? `<div class="rounded-md t-sage px-3 py-2 text-[12px] mb-2">${ic('lock', 'text-[15px]')} Модель работает прямо на этом компьютере — тексты никуда не отправляются, интернет не нужен.</div>
-               <div class="text-sm2 text-muted mb-2">Как подключить: 1) установите Ollama с <span class="font-mono text-ink">ollama.com</span>; 2) скачайте модель — в Терминале <span class="font-mono text-ink">ollama pull qwen3:8b</span> (хорошо понимает русский; для слабого компьютера — <span class="font-mono text-ink">qwen3:4b</span>); 3) нажмите ⟳ рядом с «Модель». Ollama должна быть запущена.</div>`
+            ? `<div class="rounded-md t-sage px-3 py-2 text-[12px] mb-2">${ic('lock', 'text-[15px]')} Модель работает прямо на этом компьютере — тексты никуда не отправляются, интернет не нужен.</div>`
             : `<div class="rounded-md t-peach px-3 py-2 text-[12px] mb-2">${ic('shield', 'text-[15px]')} Тексты, которые видит ассистент, отправляются на ${P.where}. Не вносите в планер персональные данные клиентов (ФИО, детали случаев) — или выберите Ollama.</div>`;
           const extra = p === 'deepseek'
             ? row('Режим размышления', `<button class="w-11 h-6 rounded-full relative transition ${s.aiThinking ? 'bg-primary' : 'bg-line'}" data-act="set-toggle" data-f="aiThinking"><span class="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${s.aiThinking ? 'left-[22px]' : 'left-0.5'}"></span></button>`, 'Модель дольше думает перед ответом — глубже, но медленнее и дороже')
               + row('Адрес API', `<input class="inp w-72 font-mono text-[12px]" value="${esc(c.base || 'https://api.deepseek.com')}" data-change="set-ai-cfg" data-f="base">`, 'Менять не нужно. Подойдёт любой OpenAI-совместимый сервис')
             : p === 'ollama' ? row('Адрес Ollama', `<input class="inp w-72 font-mono text-[12px]" value="${esc(c.base || 'http://127.0.0.1:11434')}" data-change="set-ai-cfg" data-f="base">`, 'Менять не нужно, если Ollama на этом компьютере')
             : p === 'gigachat' ? row('Версия API', `<select class="inp w-56" data-change="set-ai-cfg" data-f="scope">${[['GIGACHAT_API_PERS', 'Физлицо'], ['GIGACHAT_API_B2B', 'ИП / юрлицо, предоплата'], ['GIGACHAT_API_CORP', 'ИП / юрлицо, постоплата']].map(([v, t]) => `<option value="${v}" ${(c.scope || 'GIGACHAT_API_PERS') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`, 'Указана в личном кабинете рядом с ключом. Для Freemium — «Физлицо»') : '';
-          return privacy + keyRow + modelRow + extra;
+          return guide + privacy + keyRow + modelRow + extra;
         })()}
         ${row('Резюме дня автоматически', `<button class="w-11 h-6 rounded-full relative transition ${s.aiAutoSummary !== false ? 'bg-primary' : 'bg-line'}" data-act="set-toggle" data-f="aiAutoSummary"><span class="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${s.aiAutoSummary !== false ? 'left-[22px]' : 'left-0.5'}"></span></button>`, 'Для заполненных прошедших дней (и сегодняшнего после 20:00) при открытии дневника')}
         <div class="py-4 border-b border-line"><div class="flex items-center justify-between mb-2"><div><div class="text-body">Системный промт ассистента</div><div class="text-label text-muted">Кто он, как говорит, на что опирается. Действует во всех ответах</div></div><button class="btn-text !h-8" data-act="set-prompt-reset" data-f="aiPrompt">Вернуть стандартный</button></div>
@@ -101,7 +106,7 @@ export default {
         <div class="text-sm2 text-muted mb-3">Перед восстановлением текущие данные тоже сохранятся в копию.</div>
         <div class="flex flex-col divide-y divide-line">${backups.map(b => `<div class="flex items-center justify-between py-2 text-sm2"><span>${esc(b.name.replace('.json', ''))}</span><span class="text-muted">${Math.round(b.size / 1024)} КБ</span><button class="btn-text !h-8" data-act="set-restore" data-n="${esc(b.name)}">Восстановить</button></div>`).join('') || '<div class="text-muted py-2">Копий пока нет</div>'}</div></div>` : ''}
       <div class="card p-6">${sec('upd', 'system_update', 'Обновления', 'Новые версии приходят из GitHub Releases')}
-        ${row('Установленная версия', `<span class="font-mono">${UPD.current || '1.6.0'} · ${isMac ? 'macOS' : 'Windows'}</span>`)}
+        ${row('Установленная версия', `<span class="font-mono">${UPD.current || '1.6.1'} · ${isMac ? 'macOS' : 'Windows'}</span>`)}
         ${row('Репозиторий GitHub', `<input class="inp w-72 font-mono text-[12px]" value="${esc(s.updateRepo || DEFAULT_REPO)}" data-change="set-field" data-f="updateRepo" placeholder="владелец/репозиторий">`, 'Обновления берутся из раздела Releases')}
         ${row('Токен GitHub', `<input type="password" class="inp w-72 font-mono text-[12px]" value="${esc(s.githubToken || '')}" data-change="set-field" data-f="githubToken" placeholder="только для закрытого репозитория">`, 'Нужен, только если репозиторий закрытый: GitHub → Settings → Developer settings → Fine-grained tokens, доступ Contents: Read-only')}
         <div class="pt-4 flex items-center gap-3 flex-wrap">
@@ -114,7 +119,7 @@ export default {
       <div class="card p-6 text-sm2">${sec('keys', 'keyboard', 'Горячие клавиши', 'Чтобы не тянуться к мышке')}
         <div class="grid grid-cols-2 gap-y-2 gap-x-6">${[[`${MOD} + K`, 'Поиск и переходы'], [`${MOD} + J`, 'Ассистент ИИ'], [`${MOD} + плюс / минус`, 'Масштаб интерфейса'], ['N', 'Новая задача'], [`${MOD} + Shift + Пробел`, 'Быстрая запись'], [isMac ? '⌥ + 1…9' : 'Alt + 1…9', 'Переключение разделов'], ['Пробел (в «Фокусе»)', 'Старт / пауза таймера'], ['Esc', 'Закрыть окно или панель'], ['Tab / Enter (майндмап)', 'Новая ветка / соседний узел'], ['Delete (майндмап)', 'Удалить узел']].map(([k, d]) => `<div class="flex items-center gap-3"><span class="font-mono text-[12px] bg-subtle border border-line rounded px-2 py-0.5 whitespace-nowrap">${k}</span><span class="text-muted">${d}</span></div>`).join('')}</div>
       </div>
-      <div class="text-center text-label text-muted pb-4">Ритм · личный планер · версия ${UPD.current || '1.6.0'}</div>
+      <div class="text-center text-label text-muted pb-4">Ритм · личный планер · версия ${UPD.current || '1.6.1'}</div>
     </div></div>`;
   },
 };

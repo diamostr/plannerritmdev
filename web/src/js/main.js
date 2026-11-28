@@ -7,7 +7,7 @@ import { bunny } from './mascot.js';
 import { avatar, refresh as refreshProfile } from './profile.js';
 import { THEMES, themeOf } from './themes.js';
 import { checkHabitReminders } from './reminders.js';
-import { checkUpdate } from './update.js';
+import { checkUpdate, updBadge } from './update.js';
 import today_ from './views/today.js';
 import calendar from './views/calendar.js';
 import tasksView from './views/tasks.js';
@@ -58,7 +58,7 @@ function sidebar(r) {
   const lateCount = S.tasks().filter(t => !S.isDone(t) && t.due && t.due <= today()).length;
   if (mini) {
     return `<aside class="w-[72px] shrink-0 h-full bg-sidebar border-r border-line flex flex-col items-center py-4 gap-2">
-      <button class="w-10 h-10 rounded bg-primary-c text-on-primary-c flex items-center justify-center mb-2 overflow-hidden" data-act="sidebar-toggle" title="Развернуть меню">${S.settings().theme === 'kawaii' ? bunny('happy', 40) : logoGlyph(S.settings().theme)}</button>
+      <div class="relative mb-2"><button class="w-10 h-10 rounded bg-primary-c text-on-primary-c flex items-center justify-center overflow-hidden" data-act="sidebar-toggle" title="Развернуть меню">${S.settings().theme === 'kawaii' ? bunny('happy', 40) : logoGlyph(S.settings().theme)}</button>${updBadge(true)}</div>
       <button class="icon-btn" data-act="search" title="Поиск (${MOD}+K)">${ic('search')}</button>
       <div class="h-2"></div>
       ${Object.entries(ROUTES).filter(([, x]) => !x.hidden).map(([k, x]) => `<a data-go="${k}" title="${x.name}" class="w-10 h-10 rounded-md flex items-center justify-center ${k === r ? 'bg-card border border-line shadow-soft text-ink' : 'text-muted hover:bg-card/70'}">${ic(x.icon, '', k === r)}</a>`).join('')}
@@ -70,7 +70,7 @@ function sidebar(r) {
   }
   return `<aside class="w-[240px] shrink-0 h-full bg-sidebar border-r border-line flex flex-col p-4 gap-5 overflow-y-auto scroll-thin">
     <div class="flex items-center justify-between px-1">
-      <div class="flex items-center gap-2">${logo(s.theme, 38)}<span class="text-h2">Ритм</span></div>
+      <div class="flex items-center gap-2">${logo(s.theme, 38)}<span class="text-h2">Ритм</span>${updBadge()}</div>
       <button class="icon-btn !w-8 !h-8" data-act="sidebar-toggle" title="Свернуть меню">${ic('left_panel_close', 'text-[20px]')}</button>
     </div>
     <button class="flex items-center gap-2 h-9 px-3 rounded-md border border-line bg-card text-muted text-sm2 hover:border-outline" data-act="search">${ic('search', 'text-[18px]')}<span class="flex-1 text-left">Поиск…</span><span class="text-[11px] font-mono bg-subtle rounded px-1.5 py-0.5">${MOD} K</span></button>
@@ -317,7 +317,7 @@ function checkReminders() {
   await S.load();
   applyTheme();
   render();
-  setTimeout(() => checkUpdate(false), 8000); setInterval(() => checkUpdate(false), 6 * 3600000);
+  setTimeout(() => checkUpdate(false, true), 2500); setInterval(() => checkUpdate(false), 6 * 3600000);
   setInterval(() => { checkReminders(); checkHabitReminders(); }, 30000); checkReminders(); setTimeout(checkHabitReminders, 5000);
   let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(render, 150); });
   // heartbeat keeps the local server alive while the window is open

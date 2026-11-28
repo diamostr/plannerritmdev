@@ -1,7 +1,7 @@
 // AI assistant (DeepSeek, OpenRouter, GigaChat, Ollama — all OpenAI-style chat): chat panel, page context, actions, journal summaries.
 import * as S from './store.js';
 import { esc, uid, today, addDays, weekStart, fmtDay, fmtShort, fmtDayWd, moodEmoji, toHM, toMin, weekDays } from './util.js';
-import { act, ic, ui, setUI, toast, navigate } from './ui.js';
+import { act, ic, ui, setUI, toast, navigate, goSettings } from './ui.js';
 
 export const DEFAULT_PROMPT = `Ты — тёплый и внимательный ассистент в личном планере «Ритм». Сочетаешь подход психолога (КПТ, бережное отношение к себе, профилактика выгорания) и коуча (ясные цели, маленькие шаги, приоритизация).
 Правила:
@@ -43,6 +43,23 @@ export const PROVIDERS = {
   gigachat: { name: 'GigaChat', model: 'GigaChat-2', models: ['GigaChat-2', 'GigaChat-2-Pro', 'GigaChat-2-Max'], keyLabel: 'Ключ авторизации', keyHint: 'developers.sber.ru → Studio → проект GigaChat API → «Ключ авторизации». Freemium для физлиц бесплатный', placeholder: 'длинный ключ, оканчивается на ==', where: 'серверы Сбера (Россия)', free: 'Freemium для физлиц' },
   ollama: { name: 'Ollama', model: '', models: [], keyLabel: '', keyHint: '', placeholder: '', where: '', free: 'бесплатно, на этом компьютере' },
 };
+// step-by-step connection guides shown in Settings → AI
+export const GUIDES = {
+  deepseek: { steps: ['Зарегистрируйтесь на platform.deepseek.com (почта или Google)', 'Пополните баланс — хватит пары долларов на месяцы', 'Откройте «API keys» → «Create new API key» и скопируйте ключ', 'Вставьте ключ в поле ниже и нажмите «Проверить подключение»'],
+    links: [['Открыть DeepSeek', 'https://platform.deepseek.com/api_keys']] },
+  openrouter: { steps: ['Войдите на openrouter.ai — через Google или почту, бесплатно', 'Откройте «Keys» → «Create Key», название любое, лимит можно не ставить', 'Скопируйте ключ (sk-or-…) и вставьте в поле ниже', 'Модель openrouter/free уже выбрана — она бесплатная. Нажмите «Проверить подключение»'],
+    links: [['Открыть OpenRouter', 'https://openrouter.ai/keys']] },
+  gigachat: { steps: ['Войдите в личный кабинет Сбера для разработчиков по Сбер ID', 'Создайте проект «GigaChat API» для физлица — подключится бесплатный Freemium', 'В настройках проекта нажмите «Получить ключ» и скопируйте «Ключ авторизации» (он показывается один раз)', 'Вставьте его в поле ниже и нажмите «Проверить подключение»', 'Если появится ошибка сертификата — установите сертификат Минцифры с Госуслуг и перезапустите Ритм'],
+    links: [['Открыть кабинет Сбера', 'https://developers.sber.ru/studio/workspaces'], ['Инструкция Сбера', 'https://developers.sber.ru/docs/ru/gigachat/individuals-quickstart'], ['Сертификат Минцифры', 'https://www.gosuslugi.ru/crt']] },
+  ollama: { steps: ['Скачайте и установите Ollama — она бесплатная', 'Скачайте модель: в Терминале (Mac) или PowerShell (Windows) выполните ollama pull qwen3:8b — хорошо понимает русский. Для слабого компьютера: ollama pull qwen3:4b', 'Оставьте Ollama запущенной и нажмите ⟳ рядом с «Модель»'],
+    links: [['Скачать Ollama', 'https://ollama.com/download']] },
+};
+export async function openExternal(url) {
+  try { const j = await (await fetch('/api/open', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) })).json(); if (j.ok) return; } catch (e) { }
+  window.open(url, '_blank');
+}
+act('open-ext', (el) => openExternal(el.dataset.url));
+
 export const provider = () => PROVIDERS[cfg().aiProvider] ? cfg().aiProvider : 'deepseek';
 export const providerName = () => PROVIDERS[provider()].name;
 // DeepSeek keeps the old top-level fields (aiKey/aiModel/aiBase) for compatibility; others live in aiCfg[provider]
@@ -58,6 +75,14 @@ export function setPcfg(field, value, p = provider()) {
   S.put('settings', s);
 }
 export const aiReady = () => provider() === 'ollama' ? !!pcfg().model : !!(pcfg().key || '').trim();
+// if no AI is connected: show a hint and open Settings → AI; returns false so callers stop
+export function requireAI() {
+  if (aiReady()) return true;
+  chat.open = false;
+  toast(provider() === 'ollama' ? 'Ollama подключена не до конца — выберите модель' : 'Сначала подключите ИИ — это займёт пару минут');
+  goSettings('ai');
+  return false;
+}
 export const notReadyText = () => provider() === 'ollama' ? 'Выберите модель Ollama в Настройках' : `Добавьте ${PROVIDERS[provider()].keyLabel.toLowerCase()} ${providerName()} в Настройках`;
 const reqBase = () => { const p = provider(), c = pcfg(); return { provider: p, base: c.base, key: (c.key || '').trim(), scope: c.scope || '' }; };
 export async function aiModels() {
@@ -316,7 +341,7 @@ export function chatPanel() {
       <div class="flex"><button class="icon-btn" data-act="ai-clear" title="Новый разговор">${ic('edit_square')}</button><button class="icon-btn" data-act="ai-close" title="Закрыть (Esc)">${ic('close')}</button></div>
     </div>
     <div class="flex-1 overflow-y-auto scroll-thin px-5 py-4 flex flex-col gap-4" data-ai-msgs data-keep-scroll="ai">
-      ${!aiReady() ? `<div class="rounded-md t-peach p-4 text-sm2">Чтобы ассистент заработал, подключите ИИ (DeepSeek, OpenRouter, GigaChat или Ollama) в <a data-go="settings" class="underline font-semibold">Настройках</a>.</div>` : ''}
+      ${!aiReady() ? `<div class="rounded-md t-peach p-4 text-sm2">Чтобы ассистент заработал, подключите ИИ (DeepSeek, OpenRouter, GigaChat или Ollama) в <a data-act="go-settings" data-id="ai" class="underline font-semibold cursor-pointer">Настройках</a>.</div>` : ''}
       ${chat.msgs.length ? '' : `<div class="text-sm2 text-muted text-center py-6">Спросите что угодно о том, что сейчас на экране. Ассистент может предложить действия — создать задачи, разбить их на шаги, дополнить майндмап.</div>`}
       ${chat.msgs.map((m, i) => m.role === 'user'
     ? `<div class="self-end max-w-[85%] rounded-2xl rounded-br-sm bg-primary text-on-primary px-4 py-2.5 text-sm2 whitespace-pre-wrap">${esc(m.content)}</div>`
@@ -361,6 +386,7 @@ function mountChat() {
 }
 
 export async function send(text, { system } = {}) {
+  if (!requireAI()) return;
   chat.open = true;
   chat.msgs.push({ role: 'user', content: text });
   const reply = { role: 'assistant', content: '' };
@@ -384,9 +410,9 @@ export async function send(text, { system } = {}) {
 }
 
 export const isChatOpen = () => chat.open;
-export function openChat(prefill) { if (!chat.open) chat.justOpened = true; chat.open = true; S.emit(); if (prefill) setTimeout(() => send(prefill), 50); }
+export function openChat(prefill) { if (!requireAI()) return; if (!chat.open) chat.justOpened = true; chat.open = true; S.emit(); if (prefill) setTimeout(() => send(prefill), 50); }
 
-act('ai-open', () => { chat.open = !chat.open; chat.justOpened = chat.open; S.emit(); });
+act('ai-open', () => { if (!chat.open && !requireAI()) return; chat.open = !chat.open; chat.justOpened = chat.open; S.emit(); });
 act('ai-close', () => { chat.open = false; S.emit(); });
 act('ai-clear', () => { if (chat.ctrl) chat.ctrl.abort(); chat.msgs = []; saveChat(); S.emit(); });
 act('ai-stop', () => chat.ctrl && chat.ctrl.abort());
@@ -400,7 +426,7 @@ export function journalSummaryState(k) { return generating.has(k) ? 'busy' : nul
 export async function summarizeDay(k, force) {
   const j = S.journalDoc(k);
   if (generating.has(k) || (!force && j.ai?.text)) return;
-  if (!aiReady()) return;
+  if (!aiReady()) { if (force) requireAI(); return; }
   generating.add(k); S.emit();
   try {
     const s = cfg();

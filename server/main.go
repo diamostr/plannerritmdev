@@ -22,7 +22,7 @@ import (
 var distFS embed.FS
 
 const port = 17321
-const appVersion = "1.6.0"
+const appVersion = "1.6.1"
 
 var quitCh = make(chan struct{}, 1)
 
@@ -275,6 +275,7 @@ func (s *Store) handler() http.Handler {
 		}
 	})
 	aiHandlers(mux)
+	openHandlers(mux)
 	weatherHandlers(mux)
 	s.updateHandlers(mux)
 	s.fileHandlers(mux)
