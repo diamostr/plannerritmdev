@@ -25,9 +25,10 @@ type ghRelease struct {
 	Draft   bool   `json:"draft"`
 	Pre     bool   `json:"prerelease"`
 	Assets  []struct {
-		Name string `json:"name"`
-		URL  string `json:"browser_download_url"`
-		Size int64  `json:"size"`
+		Name   string `json:"name"`
+		URL    string `json:"browser_download_url"`
+		APIURL string `json:"url"`
+		Size   int64  `json:"size"`
 	} `json:"assets"`
 }
 
@@ -42,17 +43,26 @@ func normRepo(s string) string {
 	return s
 }
 
-func latestRelease(repo string) (*ghRelease, error) {
+func latestRelease(repo, token string) (*ghRelease, error) {
 	req, _ := http.NewRequest(http.MethodGet, "https://api.github.com/repos/"+repo+"/releases/latest", nil)
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("User-Agent", "Ritm-planner/"+appVersion)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
 	resp, err := netClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == 404 {
-		return nil, fmt.Errorf("в репозитории %s нет опубликованных релизов (или он закрытый)", repo)
+		if token == "" {
+			return nil, fmt.Errorf("репозиторий %s не найден или закрытый — сделайте его публичным или укажите токен GitHub", repo)
+		}
+		return nil, fmt.Errorf("нет доступа к релизам %s (проверьте токен) или релизов ещё нет", repo)
+	}
+	if resp.StatusCode == 401 {
+		return nil, fmt.Errorf("токен GitHub недействителен")
 	}
 	if resp.StatusCode != 200 {
 		return nil, fmt.Errorf("GitHub ответил %d", resp.StatusCode)
@@ -61,18 +71,17 @@ func latestRelease(repo string) (*ghRelease, error) {
 	return &r, json.NewDecoder(resp.Body).Decode(&r)
 }
 
-func pickAsset(r *ghRelease) (name, url string, size int64) {
+// returns the asset for this OS; with a token the API url is used (works for private repos)
+func pickAsset(r *ghRelease, token string) (name, url string, size int64) {
 	for _, a := range r.Assets {
 		n := strings.ToLower(a.Name)
-		switch runtime.GOOS {
-		case "windows":
-			if strings.HasSuffix(n, ".exe") && strings.Contains(n, "win") {
-				return a.Name, a.URL, a.Size
+		ok := (runtime.GOOS == "windows" && strings.HasSuffix(n, ".exe") && strings.Contains(n, "win")) ||
+			(runtime.GOOS == "darwin" && strings.HasSuffix(n, ".zip") && strings.Contains(n, "mac"))
+		if ok {
+			if token != "" && a.APIURL != "" {
+				return a.Name, a.APIURL, a.Size
 			}
-		case "darwin":
-			if strings.HasSuffix(n, ".zip") && strings.Contains(n, "mac") {
-				return a.Name, a.URL, a.Size
-			}
+			return a.Name, a.URL, a.Size
 		}
 	}
 	return "", "", 0
@@ -101,16 +110,17 @@ func verParts(v string) [3]int {
 func (s *Store) updateHandlers(mux *http.ServeMux) {
 	mux.HandleFunc("/api/update/check", func(w http.ResponseWriter, r *http.Request) {
 		repo := normRepo(r.URL.Query().Get("repo"))
+		token := strings.TrimSpace(r.Header.Get("X-GitHub-Token"))
 		if !repoRe.MatchString(repo) {
 			jsonErr(w, 400, "Укажите репозиторий в формате владелец/название")
 			return
 		}
-		rel, err := latestRelease(repo)
+		rel, err := latestRelease(repo, token)
 		if err != nil {
 			jsonErr(w, 502, err.Error())
 			return
 		}
-		name, _, size := pickAsset(rel)
+		name, _, size := pickAsset(rel, token)
 		writeJSON(w, map[string]any{"current": appVersion, "latest": strings.TrimLeft(rel.Tag, "vV"), "newer": newerVersion(rel.Tag, appVersion),
 			"notes": rel.Body, "title": rel.Name, "page": rel.HTMLURL, "asset": name, "size": size, "os": runtime.GOOS})
 	})
@@ -120,7 +130,8 @@ func (s *Store) updateHandlers(mux *http.ServeMux) {
 			return
 		}
 		var in struct {
-			Repo string `json:"repo"`
+			Repo  string `json:"repo"`
+			Token string `json:"token"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		repo := normRepo(in.Repo)
@@ -128,12 +139,13 @@ func (s *Store) updateHandlers(mux *http.ServeMux) {
 			jsonErr(w, 400, "Неверный репозиторий")
 			return
 		}
-		rel, err := latestRelease(repo)
+		token := strings.TrimSpace(in.Token)
+		rel, err := latestRelease(repo, token)
 		if err != nil {
 			jsonErr(w, 502, err.Error())
 			return
 		}
-		name, url, _ := pickAsset(rel)
+		name, url, _ := pickAsset(rel, token)
 		if url == "" {
 			jsonErr(w, 404, "В релизе нет файла для этой системы ("+runtime.GOOS+")")
 			return
@@ -143,7 +155,7 @@ func (s *Store) updateHandlers(mux *http.ServeMux) {
 		if runtime.GOOS == "darwin" {
 			dl = filepath.Join(filepath.Dir(s.dir), name+".download")
 		}
-		if err := download(url, dl); err != nil {
+		if err := download(url, dl, token); err != nil {
 			jsonErr(w, 502, "Не удалось скачать обновление: "+err.Error())
 			return
 		}
@@ -164,10 +176,14 @@ func (s *Store) updateHandlers(mux *http.ServeMux) {
 	})
 }
 
-func download(url, dst string) error {
+func download(url, dst, token string) error {
 	c := &http.Client{Timeout: 10 * time.Minute}
 	req, _ := http.NewRequest(http.MethodGet, url, nil)
 	req.Header.Set("User-Agent", "Ritm-planner/"+appVersion)
+	if token != "" && strings.HasPrefix(url, "https://api.github.com/") {
+		req.Header.Set("Authorization", "Bearer "+token)
+		req.Header.Set("Accept", "application/octet-stream")
+	}
 	resp, err := c.Do(req)
 	if err != nil {
 		return err

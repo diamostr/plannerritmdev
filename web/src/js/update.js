@@ -5,6 +5,7 @@ import { toast, navigate } from './ui.js';
 export const DEFAULT_REPO = 'diamostr/plannerritmdev';
 export const UPD = { info: null, error: '', busy: '', current: '' };
 const repo = () => (S.settings().updateRepo || DEFAULT_REPO).trim();
+const token = () => (S.settings().githubToken || '').trim();
 
 fetch('/api/ping').then(r => r.json()).then(j => { UPD.current = j.version || ''; }).catch(() => { });
 
@@ -13,7 +14,7 @@ export async function checkUpdate(manual) {
   if (!manual) { const last = +localStorage.getItem('ritm-upd-at') || 0; if (Date.now() - last < 6 * 3600000) return; }
   UPD.busy = 'check'; UPD.error = ''; if (manual) S.emit();
   try {
-    const r = await fetch('/api/update/check?repo=' + encodeURIComponent(repo()));
+    const r = await fetch('/api/update/check?repo=' + encodeURIComponent(repo()), { headers: token() ? { 'X-GitHub-Token': token() } : {} });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || r.status);
     UPD.info = j;
@@ -29,7 +30,7 @@ export async function checkUpdate(manual) {
 export async function installUpdate() {
   UPD.busy = 'install'; UPD.error = ''; S.emit();
   try {
-    const r = await fetch('/api/update/install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repo: repo() }) });
+    const r = await fetch('/api/update/install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repo: repo(), token: token() }) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || r.status);
     toast('Обновление установлено, перезапускаю…', { ms: 8000 });
