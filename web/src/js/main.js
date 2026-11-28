@@ -53,7 +53,7 @@ act('theme', (el) => { const s = S.settings(); s.theme = el.dataset.v; S.put('se
 
 // ---------- shell ----------
 function sidebar(r) {
-  const mini = r === 'mindmap' || ui.sidebarMini || innerWidth < 1180;
+  const mini = !!ui.sidebarMini; // only the collapse button changes the menu size
   const s = S.settings();
   const lateCount = S.tasks().filter(t => !S.isDone(t) && t.due && t.due <= today()).length;
   if (mini) {

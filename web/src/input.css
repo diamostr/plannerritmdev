@@ -313,7 +313,7 @@ input[type=range]{accent-color:rgb(var(--primary))}
     linear-gradient(115deg,rgba(255,255,255,.20) 0%,rgba(255,255,255,0) 28%,rgba(0,60,58,.06) 55%,rgba(255,255,255,.12) 78%,rgba(0,50,48,.10) 100%),
     radial-gradient(140% 60% at 0% 0%,rgba(255,255,255,.22),transparent 60%);
   background-blend-mode:multiply,soft-light,normal,normal;
-  border-right:1px solid rgba(0,70,67,.35);box-shadow:inset -10px 0 18px -12px rgba(0,50,48,.45),inset 1px 0 0 rgba(255,255,255,.25)}
+  position:relative;z-index:6;border-right:0!important;box-shadow:inset 1px 0 0 rgba(255,255,255,.25),10px 0 22px -6px rgba(10,186,181,.55),34px 0 60px -10px rgba(10,186,181,.30)}
 .tiffany aside .text-h2{color:#03302E;text-shadow:0 1px 0 rgba(255,255,255,.25)}
 .tiffany aside .nav-item{color:#021F1E;font-weight:600}
 .tiffany aside .nav-item .ms{color:#032E2C}

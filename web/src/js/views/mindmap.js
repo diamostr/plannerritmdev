@@ -2,6 +2,7 @@ import * as S from '../store.js';
 import { esc, uid, today, COLORS, COLOR_HEX, clamp } from '../util.js';
 import { act, ic, ui, setUI, menu, toast, promptBox, confirmBox, modal, projectOptions, navigate, download } from '../ui.js';
 import { isMac } from '../util.js';
+import * as AI from '../ai.js';
 
 let view = { x: 0, y: 0, k: 1 };
 let viewFor = null;
@@ -86,7 +87,6 @@ export default {
     <div class="absolute left-6 top-5 flex items-center gap-2 z-10">
       <button class="btn-ghost !h-10 !rounded-md shadow-soft" data-act="mm-maps">${ic('account_tree', 'text-[18px]')}${esc(m.title)}${ic('expand_more', 'text-[18px]')}</button>
       ${(() => { const p = S.project(m.projectId); return p ? `<button class="pill t-${p.color} border b-${p.color} !py-1.5 !px-3 shadow-soft" data-act="mm-project" title="Проект карты">${ic('folder', 'text-[15px]')}${esc(p.name)}</button>` : `<button class="pill bg-card border border-dashed border-line text-muted hover:text-ink !py-1.5 !px-3" data-act="mm-project">${ic('create_new_folder', 'text-[15px]')}Привязать к проекту</button>`; })()}
-      <span class="text-label text-muted hidden min-[1700px]:inline">${maps.length > 1 ? maps.length + ' карт · ' : ''}двойной клик — изменить · Tab — ветка · Enter — соседний узел</span>
     </div>
     <div class="absolute left-1/2 -translate-x-1/2 top-5 z-10 flex items-center gap-1 bg-card border border-line rounded-full shadow-pop px-2 py-1.5">
       <button class="icon-btn ${tool === 'select' ? '!bg-primary-c !text-on-primary-c' : ''}" data-act="mm-tool" data-v="select" title="Выбор (V)">${ic('arrow_selector_tool')}</button>
@@ -345,6 +345,55 @@ function ensureProject(m, choice) {
   if (choice) m.projectId = choice;
   return choice || '';
 }
+// ---------- AI: map → tasks ----------
+function outline(m, rootId) {
+  const lines = [];
+  const walk = (id, d) => { const n = nodeById(m, id); if (!n) return; lines.push(`${'  '.repeat(d)}- ${n.text}${n.note ? ` (заметка: ${n.note})` : ''}${n.done ? ' ✓' : ''}`); children(m, id).forEach(c => walk(c.id, d + 1)); };
+  walk(rootId, 0);
+  return lines.join('\n');
+}
+function parseJSONList(t) {
+  const a = t.indexOf('['), b = t.lastIndexOf(']');
+  if (a < 0 || b <= a) throw new Error('ИИ ответил не списком задач — попробуйте ещё раз');
+  const list = JSON.parse(t.slice(a, b + 1));
+  return (Array.isArray(list) ? list : []).filter(x => x && x.title).slice(0, 40);
+}
+async function aiConvert(m, branchId, projChoice) {
+  const root = m.nodes.find(n => !n.parent);
+  const src = outline(m, branchId || root.id);
+  const closeBusy = modal(`<div class="p-8 flex flex-col items-center gap-3 text-center">${ic('progress_activity', 'text-[32px] text-primary animate-spin')}<div class="text-title">ИИ разбирает карту на задачи…</div><div class="text-label text-muted">${esc(AI.providerName())} · обычно 10–30 секунд</div></div>`, { width: 380 });
+  let tasks;
+  try {
+    const text = await AI.aiOnce([
+      { role: 'system', content: 'Ты помогаешь превратить майндмап в план действий. Отвечай ТОЛЬКО JSON-массивом без пояснений.' },
+      { role: 'user', content: `Вот майндмап «${m.title}» (вложенность — ветки):\n${src}\n\nСделай из него список конкретных выполнимых задач. Правила:\n— формулируй задачи глаголом действия («Написать…», «Позвонить…»), коротко и ясно;\n— объединяй мелкие идеи, убирай повторы, не придумывай того, чего нет в карте;\n— крупное разбивай на 2–6 подзадач;\n— priority: 0 — без приоритета, 1 — низкий, 2 — средний, 3 — высокий;\n— description — 1 предложение, зачем это (можно пусто).\nФормат: [{"title":"...","description":"...","priority":0,"subtasks":["...","..."]}]` },
+    ], { temperature: 0.4 });
+    tasks = parseJSONList(text);
+    if (!tasks.length) throw new Error('ИИ не нашёл задач в этой карте');
+  } catch (e) { closeBusy(); toast('ИИ: ' + e.message); return; }
+  closeBusy();
+  const PR = ['', 'низкий', 'средний', 'высокий'];
+  modal(`<form class="p-6 flex flex-col gap-4 max-h-[85vh]"><div><div class="text-h2">Задачи от ИИ</div><div class="text-label text-muted">Снимите галочки с лишних — остальные появятся в «Задачах»</div></div>
+    <div class="flex-1 min-h-0 overflow-y-auto scroll-thin flex flex-col gap-2 pr-1">${tasks.map((t, i) => `<label class="flex items-start gap-3 p-3 rounded-md border border-line cursor-pointer has-[:checked]:border-primary">
+      <input type="checkbox" name="t" value="${i}" checked class="mt-1 text-primary"><div class="min-w-0"><div class="text-title">${esc(t.title)}${+t.priority ? ` <span class="pill t-peach !py-0 text-[11px]">${PR[+t.priority] || ''}</span>` : ''}</div>
+      ${t.description ? `<div class="text-label text-muted">${esc(t.description)}</div>` : ''}
+      ${(t.subtasks || []).length ? `<ul class="list-disc pl-5 mt-1 text-sm2 text-muted">${t.subtasks.map(x => `<li>${esc(String(x))}</li>`).join('')}</ul>` : ''}</div></label>`).join('')}</div>
+    <div class="flex justify-between items-center gap-2"><span class="text-label text-muted">${tasks.length} задач</span><div class="flex gap-2"><button type="button" class="btn-ghost" data-x="no">Отмена</button><button class="btn-primary">Создать выбранные</button></div></div></form>`, {
+    width: 560, bind: (b, close) => {
+      b.querySelector('[data-x=no]').onclick = close;
+      b.querySelector('form').onsubmit = e => {
+        e.preventDefault();
+        const pick = new FormData(e.target).getAll('t').map(Number);
+        if (!pick.length) { close(); return; }
+        const projectId = ensureProject(m, projChoice);
+        pick.forEach((i, k) => { const t = tasks[i]; S.put('tasks', { title: String(t.title).slice(0, 200), projectId: projectId || '', due: null, priority: Math.max(0, Math.min(3, +t.priority || 0)), status: 'planned', description: t.description || `Из майндмапа «${m.title}»`, tags: [], comments: [], subtasks: (t.subtasks || []).map(x => ({ id: uid(), title: String(x), done: false })), order: Date.now() + k }, true); });
+        S.put('mindmaps', m); S.emit(); close();
+        toast(`Создано задач: ${pick.length}`, { action: { label: 'Открыть', fn: () => { if (projectId) setUI({ taskProject: projectId }); navigate('tasks'); } } });
+      };
+    },
+  });
+}
+
 function convertHabits(m, ids) {
   let n = 0;
   for (const id of ids) {
@@ -418,7 +467,8 @@ act('mm-to-tasks', () => {
   const existing = S.projects().find(x => x.name.toLowerCase() === m.title.toLowerCase());
   const defProj = m.projectId && S.project(m.projectId) ? m.projectId : existing ? existing.id : '__new';
   modal(`<form class="p-6 flex flex-col gap-4"><div class="text-h2">Перенести из майндмапа</div>
-    <div><span class="lbl">Что создать</span><div class="seg w-full"><button type="button" class="flex-1 on" data-kind="tasks">${ic('task_alt', 'text-[16px]')} Задачи</button><button type="button" class="flex-1" data-kind="habits">${ic('autorenew', 'text-[16px]')} Привычки</button></div></div>
+    <div><span class="lbl">Что создать</span><div class="seg w-full"><button type="button" class="flex-1 on" data-kind="tasks">${ic('task_alt', 'text-[16px]')} Задачи</button><button type="button" class="flex-1" data-kind="habits">${ic('autorenew', 'text-[16px]')} Привычки</button><button type="button" class="flex-1" data-kind="ai">${ic('auto_awesome', 'text-[16px]')} Задачи с ИИ</button></div>
+      <div class="text-label text-muted mt-1.5 hidden" data-ai-note>ИИ прочитает карту, сформулирует понятные задачи с подзадачами и приоритетами — вы выберете, какие создать.</div></div>
     <label class="flex items-start gap-3 p-3 rounded-md border border-line cursor-pointer has-[:checked]:border-primary"><input type="radio" name="scope" value="leaves" class="mt-1 text-primary" ${sel ? '' : 'checked'}><div><div class="text-title">Все конечные идеи карты</div><div class="text-label text-muted">${leaves.length} узлов без дочерних веток</div></div></label>
     ${sel ? `<label class="flex items-start gap-3 p-3 rounded-md border border-line cursor-pointer has-[:checked]:border-primary"><input type="radio" name="scope" value="branch" class="mt-1 text-primary" checked><div><div class="text-title">Ветка «${esc(sel.text)}»</div><div class="text-label text-muted" data-hint>${branchKids.length ? branchKids.length + ' задач, их ветки станут подзадачами' : 'Сам узел станет задачей'}</div></div></label>` : ''}
     <label data-proj><span class="lbl">Проект для задач</span><select name="p" class="inp">
@@ -429,11 +479,12 @@ act('mm-to-tasks', () => {
     <div class="flex justify-end gap-2"><button type="button" class="btn-ghost" data-x="no">Отмена</button><button class="btn-primary" data-submit>Создать</button></div></form>`, {
     width: 500, bind: (b, close) => {
       let kind = 'tasks';
-      b.querySelectorAll('[data-kind]').forEach(x => x.onclick = () => { kind = x.dataset.kind; b.querySelectorAll('[data-kind]').forEach(y => y.classList.toggle('on', y === x)); b.querySelector('[data-proj]').classList.toggle('hidden', kind !== 'tasks'); const h = b.querySelector('[data-hint]'); if (h) h.textContent = kind === 'tasks' ? (branchKids.length ? branchKids.length + ' задач, их ветки станут подзадачами' : 'Сам узел станет задачей') : (branchKids.length ? branchKids.length + ' привычек' : 'Сам узел станет привычкой'); });
+      b.querySelectorAll('[data-kind]').forEach(x => x.onclick = () => { kind = x.dataset.kind; b.querySelectorAll('[data-kind]').forEach(y => y.classList.toggle('on', y === x)); b.querySelector('[data-proj]').classList.toggle('hidden', kind === 'habits'); b.querySelector('[data-ai-note]').classList.toggle('hidden', kind !== 'ai'); const h = b.querySelector('[data-hint]'); if (h) h.textContent = kind !== 'habits' ? (branchKids.length ? branchKids.length + ' задач, их ветки станут подзадачами' : 'Сам узел станет задачей') : (branchKids.length ? branchKids.length + ' привычек' : 'Сам узел станет привычкой'); });
       b.querySelector('[data-x=no]').onclick = close;
       b.querySelector('form').onsubmit = e => {
         e.preventDefault(); const f = new FormData(e.target);
         const ids = f.get('scope') === 'branch' ? (branchKids.length ? branchKids.map(n => n.id) : [sel.id]) : leaves.map(n => n.id);
+        if (kind === 'ai') { if (!AI.requireAI()) { close(); return; } close(); aiConvert(m, f.get('scope') === 'branch' ? sel.id : null, f.get('p')); return; }
         close();
         if (kind === 'habits') convertHabits(m, ids);
         else convert(m, ids, ensureProject(m, f.get('p')));
