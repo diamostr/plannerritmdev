@@ -1,0 +1,47 @@
+name: Release
+
+# Push a tag like v1.5 → builds Windows (.exe) and macOS (.zip for updates + .dmg) and publishes a GitHub Release.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.24' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Install tools
+        run: |
+          pip install pycdlib
+          (cd web && npm ci)
+          (cd tools && npm ci)
+      - name: Check version matches tag
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          V=$(grep -o 'appVersion = "[^"]*"' server/main.go | cut -d'"' -f2)
+          [ "v$V" = "${GITHUB_REF_NAME}" ] || { echo "appVersion ($V) != tag (${GITHUB_REF_NAME})"; exit 1; }
+      - name: Build
+        run: |
+          ./build.sh
+          ./build-mac.sh
+          mkdir -p dist
+          cp "build/Ритм.exe" dist/Ritm-Windows.exe
+          cp build/mac/Ritm-macOS.zip dist/Ritm-macOS.zip
+          cp "build/mac/Ритм.dmg" dist/Ritm-macOS.dmg
+      - uses: actions/upload-artifact@v4
+        with: { name: ritm-builds, path: dist/ }
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="RELEASE_NOTES.md"; [ -f "$NOTES" ] || echo "Обновление ${GITHUB_REF_NAME}" > "$NOTES"
+          gh release create "${GITHUB_REF_NAME}" dist/* --title "Ритм ${GITHUB_REF_NAME}" --notes-file "$NOTES"
