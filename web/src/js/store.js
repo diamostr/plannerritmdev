@@ -1,7 +1,7 @@
 import { uid, today, addDays, weekStart, toHM, parseD } from './util.js';
 
 // collections kept in memory; every change is sent to the local server
-const COLLS = ['projects', 'tasks', 'events', 'habits', 'goals', 'journal', 'focus', 'mindmaps', 'reviews', 'days', 'settings', 'notifications'];
+const COLLS = ['projects', 'tasks', 'events', 'habits', 'goals', 'journal', 'focus', 'mindmaps', 'reviews', 'days', 'settings', 'notifications', 'practices'];
 export const db = Object.fromEntries(COLLS.map(c => [c, new Map()]));
 export let dataDir = '';
 let offline = false;

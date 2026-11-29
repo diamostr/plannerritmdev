@@ -326,3 +326,7 @@ input[type=range]{accent-color:rgb(var(--primary))}
 .tiffany aside .icon-btn{color:#03302E}
 .tiffany aside .icon-btn:hover{background:rgba(255,255,255,.2)}
 .tiffany aside a[data-go].bg-card{background:#FBFFFE}
+
+/* trash zone while dragging a task */
+.trash-zone{transition:transform .15s ease, background-color .15s ease}
+.trash-zone.on{transform:scale(1.15);background:#BA1A1A;color:#fff;border-style:solid}

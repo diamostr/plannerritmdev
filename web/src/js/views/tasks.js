@@ -29,7 +29,7 @@ function card(t) {
   const sub = t.subtasks || [];
   const sd = sub.filter(s => s.done).length;
   const goal = t.goalId && S.get('goals', t.goalId);
-  return `<div class="tcard group card !rounded-md p-4 cursor-pointer hover:border-outline transition ${ui.openTask === t.id ? '!border-primary ring-1 ring-primary' : ''} ${S.isDone(t) ? 'opacity-70' : ''}" draggable="true" data-task="${t.id}">
+  return `<div class="tcard group card !rounded-md p-4 cursor-pointer hover:border-outline transition ${ui.openTask === t.id ? '!border-primary ring-1 ring-primary' : ''} ${S.isDone(t) ? 'opacity-70' : ''}" draggable="true" data-task="${t.id}" data-ctx="${t.id}">
     ${t.cover ? `<div class="h-24 -mx-1 -mt-1 mb-3 rounded bg-cover bg-center" style="background-image:url('${esc(t.cover)}')"></div>` : ''}
     <div class="flex items-start gap-2 mb-2">
       <div class="text-title flex-1 ${S.isDone(t) ? 'line-through text-muted' : ''}">${esc(t.title)}</div>${prioFlag(t.priority)}
@@ -73,7 +73,7 @@ function listView(list) {
   return `<div class="px-6 pb-6 max-w-[980px]">${groups.map(([name, fn]) => {
     const items = list.filter(fn); if (!items.length) return '';
     return `<div class="mb-6"><div class="text-label text-muted mb-2 flex items-center gap-2">${name}<span class="font-mono">${items.length}</span></div>
-      <div class="card divide-y divide-line">${items.map(t => `<div class="flex items-center gap-3 px-4 py-3 hover:bg-subtle/50 cursor-pointer ${ui.openTask === t.id ? 'bg-primary-c/20' : ''}" data-act="task-open" data-id="${t.id}">
+      <div class="card divide-y divide-line">${items.map(t => `<div class="flex items-center gap-3 px-4 py-3 hover:bg-subtle/50 cursor-pointer ${ui.openTask === t.id ? 'bg-primary-c/20' : ''}" data-act="task-open" data-id="${t.id}" data-ctx="${t.id}" draggable="true">
         <span class="chk ${S.isDone(t) ? 'on' : ''}" data-act="toggle-task" data-id="${t.id}">${S.isDone(t) ? ic('check', 'text-[14px]') : ''}</span>
         <span class="flex-1 truncate ${S.isDone(t) ? 'line-through text-muted' : ''}">${esc(t.title)}</span>
         ${(t.subtasks || []).length ? `<span class="text-label text-muted font-mono">${t.subtasks.filter(s => s.done).length}/${t.subtasks.length}</span>` : ''}
@@ -85,7 +85,7 @@ function tableView(list) {
   const cols = S.settings().columns;
   return `<div class="px-6 pb-6"><div class="card overflow-hidden"><table class="w-full text-sm2">
     <thead class="bg-subtle/60 text-label text-muted"><tr>${['', 'Задача', 'Проект', 'Статус', 'Срок', 'Приоритет', 'Подзадачи', 'Фокус'].map(h => `<th class="text-left font-medium px-3 py-2.5">${h}</th>`).join('')}</tr></thead>
-    <tbody class="divide-y divide-line">${list.map(t => `<tr class="hover:bg-subtle/40 ${ui.openTask === t.id ? 'bg-primary-c/20' : ''}">
+    <tbody class="divide-y divide-line">${list.map(t => `<tr class="hover:bg-subtle/40 ${ui.openTask === t.id ? 'bg-primary-c/20' : ''}" data-ctx="${t.id}" draggable="true">
       <td class="px-3 py-2 w-8"><span class="chk ${S.isDone(t) ? 'on' : ''}" data-act="toggle-task" data-id="${t.id}">${S.isDone(t) ? ic('check', 'text-[14px]') : ''}</span></td>
       <td class="px-3 py-2 cursor-pointer font-medium ${S.isDone(t) ? 'line-through text-muted' : ''}" data-act="task-open" data-id="${t.id}">${esc(t.title)}</td>
       <td class="px-3 py-2"><select class="bg-transparent text-sm2 border-0 p-0 pr-6 focus:ring-0" data-change="task-field" data-id="${t.id}" data-f="projectId">${projectOptions(t.projectId)}</select></td>
@@ -326,3 +326,64 @@ act('proj-mindmap', (el) => {
   if (!mm) mm = S.put('mindmaps', { title: p.name, projectId: p.id, nodes: [{ id: 'root', parent: null, text: p.name, x: 0, y: 0, color: 'root' }, ...S.tasks().filter(t => t.projectId === p.id && !S.isDone(t)).slice(0, 12).map((t, i, a) => { const ang = i / a.length * Math.PI * 2; return { id: uid(), parent: 'root', text: t.title, x: Math.round(Math.cos(ang) * 340), y: Math.round(Math.sin(ang) * 210), taskId: t.id, check: true, color: p.color }; })], order: Date.now() });
   setUI({ mindmap: mm.id }); navigate('mindmap');
 });
+
+
+// ---------- right-click menu (any element with data-ctx="taskId", on any screen) ----------
+export function taskContextMenu(t, x, y) {
+  const set = (ch) => { Object.assign(t, ch); S.put('tasks', t); };
+  const cols = S.settings().columns;
+  const prios = [[3, 'Высокая'], [2, 'Средняя'], [1, 'Низкая'], [0, 'Обычная']];
+  menu(null, [
+    { header: t.title.length > 40 ? t.title.slice(0, 40) + '…' : t.title },
+    { icon: 'edit', label: 'Открыть и редактировать', onClick: () => { if (location.hash.includes('tasks')) setUI({ openTask: t.id }); else taskModal({ id: t.id }); } },
+    { icon: S.isDone(t) ? 'undo' : 'task_alt', label: S.isDone(t) ? 'Вернуть в работу' : 'Отметить выполненной', onClick: () => S.toggleTask(t.id) },
+    '-', { header: 'Важность' },
+    ...prios.map(([v, n]) => ({ icon: 'flag', label: n, check: (+t.priority || 0) === v, onClick: () => set({ priority: v }) })),
+    '-', { header: 'Срок' },
+    { icon: 'today', label: 'Сегодня', check: t.due === today(), onClick: () => set({ due: today() }) },
+    { icon: 'event_upcoming', label: 'Завтра', check: t.due === addDays(today(), 1), onClick: () => set({ due: addDays(today(), 1) }) },
+    { icon: 'date_range', label: 'Через неделю', onClick: () => set({ due: addDays(today(), 7) }) },
+    ...(t.due ? [{ icon: 'event_busy', label: 'Убрать срок', onClick: () => set({ due: null }) }] : []),
+    '-', { header: 'Статус' },
+    ...cols.map(c => ({ dot: c.color, label: c.name, check: t.status === c.id, onClick: () => { if (c.id === 'done' && t.status !== 'done') { t.prevStatus = t.status; t.doneAt = Date.now(); } else if (c.id !== 'done') t.doneAt = null; set({ status: c.id }); } })),
+    '-',
+    { icon: 'timer', label: 'Фокус на задаче', onClick: () => { timer.setTask(t.id); timer.setMode('focus'); timer.start(); navigate('focus'); } },
+    { icon: 'folder', label: 'Перенести в проект…', onClick: () => menu(null, [{ header: 'Проект' }, { icon: 'inbox', label: 'Без проекта', check: !t.projectId, onClick: () => set({ projectId: '' }) }, ...S.projects().map(p => ({ dot: p.color, label: p.name, check: t.projectId === p.id, onClick: () => set({ projectId: p.id }) }))], { x, y }) },
+    { icon: 'content_copy', label: 'Дублировать', onClick: () => { const c = JSON.parse(JSON.stringify(t)); delete c.id; c.title += ' (копия)'; c.createdAt = 0; S.put('tasks', c); } },
+    '-', { icon: 'delete', label: 'Удалить', danger: true, onClick: () => deleteTask(t.id) },
+  ], { x, y });
+}
+document.addEventListener('contextmenu', (e) => {
+  const el = e.target.closest('[data-ctx]'); if (!el || e.target.closest('input, textarea, select')) return;
+  const t = S.get('tasks', el.dataset.ctx); if (!t) return;
+  e.preventDefault();
+  taskContextMenu(t, e.clientX, e.clientY);
+});
+
+// ---------- trash: appears bottom-right while a task is being dragged ----------
+let trashEl = null, trashId = null;
+function showTrash() {
+  if (trashEl) return;
+  trashEl = document.createElement('div');
+  trashEl.className = 'trash-zone fixed right-6 bottom-6 z-[70] w-[84px] h-[84px] rounded-full flex flex-col items-center justify-center gap-0.5 bg-card border-2 border-dashed border-danger/60 text-danger shadow-pop fade-in';
+  trashEl.innerHTML = ic('delete', 'text-[30px]') + '<span class="text-[11px] font-semibold">Удалить</span>';
+  trashEl.addEventListener('dragover', (e) => { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; trashEl.classList.add('on'); });
+  trashEl.addEventListener('dragleave', () => trashEl.classList.remove('on'));
+  trashEl.addEventListener('drop', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    const id = trashId || e.dataTransfer.getData('text/task');
+    hideTrash(); window.__drag = false;
+    if (id && S.get('tasks', id)) deleteTask(id);
+  });
+  document.body.appendChild(trashEl);
+}
+function hideTrash() { trashEl?.remove(); trashEl = null; }
+document.addEventListener('dragstart', (e) => {
+  const el = e.target.closest?.('[data-ctx]'); if (!el) return;
+  trashId = el.dataset.ctx;
+  try { if (!e.dataTransfer.getData('text/task')) e.dataTransfer.setData('text/task', trashId); } catch (er) { }
+  e.dataTransfer.effectAllowed = 'move';
+  window.__drag = true;
+  showTrash();
+});
+document.addEventListener('dragend', () => { trashId = null; hideTrash(); if (window.__drag) { window.__drag = false; S.emit(); } });

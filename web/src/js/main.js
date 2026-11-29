@@ -16,6 +16,7 @@ import habitsView from './views/habits.js';
 import goalsView from './views/goals.js';
 import journal from './views/journal.js';
 import focus from './views/focus.js';
+import practices from './views/practices.js';
 import review from './views/review.js';
 import settingsView from './views/settings.js';
 
@@ -27,7 +28,8 @@ const ROUTES = {
   habits: { v: habitsView, name: 'Привычки', icon: 'autorenew' },
   goals: { v: goalsView, name: 'Цели', icon: 'flag' },
   journal: { v: journal, name: 'Дневник', icon: 'book_2' },
-  focus: { v: focus, name: 'Фокус', icon: 'timer' },
+  practices: { v: practices, name: 'Практики', icon: 'self_improvement' },
+  focus: { v: focus, name: 'Фокус', icon: 'timer', hidden: true },
   review: { v: review, name: 'Обзор недели', icon: 'insights' },
   settings: { v: settingsView, name: 'Настройки', icon: 'settings', hidden: true },
 };
@@ -61,34 +63,35 @@ function sidebar(r) {
       <div class="relative mb-2"><button class="w-10 h-10 rounded bg-primary-c text-on-primary-c flex items-center justify-center overflow-hidden" data-act="sidebar-toggle" title="Развернуть меню">${S.settings().theme === 'kawaii' ? bunny('happy', 40) : logoGlyph(S.settings().theme)}</button>${updBadge(true)}</div>
       <button class="icon-btn" data-act="search" title="Поиск (${MOD}+K)">${ic('search')}</button>
       <div class="h-2"></div>
-      ${Object.entries(ROUTES).filter(([, x]) => !x.hidden).map(([k, x]) => `<a data-go="${k}" title="${x.name}" class="w-10 h-10 rounded-md flex items-center justify-center ${k === r ? 'bg-card border border-line shadow-soft text-ink' : 'text-muted hover:bg-card/70'}">${ic(x.icon, '', k === r)}</a>`).join('')}
+      ${Object.entries(ROUTES).filter(([, x]) => !x.hidden).map(([k, x]) => { const on = k === r || (k === 'practices' && r === 'focus'); return `<a data-go="${k}" title="${x.name}" class="w-10 h-10 rounded-md flex items-center justify-center ${on ? 'bg-card border border-line shadow-soft text-ink' : 'text-muted hover:bg-card/70'}">${ic(x.icon, '', on)}</a>`; }).join('')}
       <div class="w-8 border-t border-line my-2"></div>
       ${S.projects().map(p => `<button class="w-6 h-6 flex items-center justify-center" title="${esc(p.name)}" data-act="open-project" data-id="${p.id}"><span class="w-2.5 h-2.5 rounded-full d-${p.color}"></span></button>`).join('')}
       <div class="flex-1"></div>
       <a data-go="settings" class="icon-btn" title="Настройки">${ic('settings')}</a>
     </aside>`;
   }
-  return `<aside class="w-[240px] shrink-0 h-full bg-sidebar border-r border-line flex flex-col p-4 gap-5 overflow-y-auto scroll-thin">
+  return `<aside class="w-[216px] shrink-0 h-full bg-sidebar border-r border-line flex flex-col p-4 gap-5 overflow-y-auto scroll-thin">
     <div class="flex items-center justify-between px-1">
       <div class="flex items-center gap-2">${logo(s.theme, 38)}<span class="text-h2">Ритм</span>${updBadge()}</div>
       <button class="icon-btn !w-8 !h-8" data-act="sidebar-toggle" title="Свернуть меню">${ic('left_panel_close', 'text-[20px]')}</button>
     </div>
     <button class="flex items-center gap-2 h-9 px-3 rounded-md border border-line bg-card text-muted text-sm2 hover:border-outline" data-act="search">${ic('search', 'text-[18px]')}<span class="flex-1 text-left">Поиск…</span><span class="text-[11px] font-mono bg-subtle rounded px-1.5 py-0.5">${MOD} K</span></button>
     <nav class="flex flex-col gap-1">
-      ${Object.entries(ROUTES).filter(([, x]) => !x.hidden).map(([k, x]) => `<a data-go="${k}" class="nav-item ${k === r ? 'on' : ''}">${ic(x.icon, 'text-[20px]', k === r)}<span class="flex-1">${x.name}</span>${k === 'tasks' && lateCount ? `<span class="text-[11px] font-semibold rounded-full bg-peach-t text-on-peach-t px-2">${lateCount}</span>` : ''}${k === 'focus' && timer.T.running ? `<span class="text-[11px] font-mono text-primary" data-timer>${timer.fmt(timer.left())}</span>` : ''}</a>`).join('')}
+      ${Object.entries(ROUTES).filter(([, x]) => !x.hidden).map(([k, x]) => { const on = k === r || (k === 'practices' && r === 'focus'); return `<a data-go="${k}" class="nav-item ${on ? 'on' : ''}">${ic(x.icon, 'text-[20px]', on)}<span class="flex-1 truncate">${x.name}</span>${k === 'tasks' && lateCount ? `<span class="text-[11px] font-semibold rounded-full bg-peach-t text-on-peach-t px-2">${lateCount}</span>` : ''}${k === 'practices' && timer.T.running ? `<span class="text-[11px] font-mono text-primary" data-timer>${timer.fmt(timer.left())}</span>` : ''}</a>`; }).join('')}
     </nav>
     <div class="border-t border-line pt-4">
-      <div class="px-3 text-label text-muted mb-2">Проекты</div>
+      ${(() => { const ps = S.projects(); const fold = ps.length > 3; const open = !fold || ui.projectsOpen; return `
+      ${fold ? `<button class="w-full flex items-center gap-1 px-3 text-label text-muted hover:text-ink mb-2" data-act="projects-fold" title="${open ? 'Свернуть' : 'Показать все проекты'}"><span class="flex-1 text-left">Проекты</span><span class="font-mono">${open ? '' : ps.length}</span>${ic(open ? 'expand_less' : 'expand_more', 'text-[18px]')}</button>` : `<div class="px-3 text-label text-muted mb-2">Проекты</div>`}
       <div class="flex flex-col gap-0.5">
-        ${S.projects().map(p => {
+        ${ps.filter(p => open || (r === 'tasks' && ui.taskProject === p.id)).map(p => {
           const n = S.tasks().filter(t => t.projectId === p.id && !S.isDone(t)).length;
           return `<div class="group flex items-center gap-3 px-3 h-8 rounded-md hover:bg-card/70 cursor-pointer text-body ${r === 'tasks' && ui.taskProject === p.id ? 'bg-card/80 font-semibold' : ''}" data-act="open-project" data-id="${p.id}">
             <span class="w-2.5 h-2.5 rounded-full d-${p.color}"></span><span class="flex-1 truncate">${esc(p.name)}</span>
             <span class="text-label text-muted group-hover:hidden">${n || ''}</span>
             <button class="hidden group-hover:inline-flex text-muted hover:text-ink" data-act="edit-project" data-id="${p.id}" title="Изменить">${ic('more_horiz', 'text-[18px]')}</button></div>`;
         }).join('')}
-        <button class="flex items-center gap-3 px-3 h-8 rounded-md text-muted hover:text-ink hover:bg-card/70 text-body" data-act="new-project">${ic('add', 'text-[18px]')}Новый проект</button>
-      </div>
+        ${open ? `<button class="flex items-center gap-3 px-3 h-8 rounded-md text-muted hover:text-ink hover:bg-card/70 text-body" data-act="new-project">${ic('add', 'text-[18px]')}Новый проект</button>` : ''}
+      </div>`; })()}
     </div>
     <div class="flex-1"></div>
     ${s.theme === 'kawaii' ? `<div class="kawaii-buddy hidden [@media(min-height:980px)]:flex items-end gap-2 px-1" data-act="buddy">${bunny('happy', 56, 'buddy-hop')}<div class="speech">${KAWAII_LINES[new Date().getHours() % KAWAII_LINES.length]}</div></div>` : ''}
@@ -179,13 +182,14 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyJ') { e.preventDefault(); actions['ai-open'](); return; }
   if (typing || hasModal()) return;
   if (e.key === 'n' || e.key === 'т') { e.preventDefault(); taskModal(); }
-  const map = { '1': 'today', '2': 'calendar', '3': 'tasks', '4': 'mindmap', '5': 'habits', '6': 'goals', '7': 'journal', '8': 'focus', '9': 'review' };
+  const map = { '1': 'today', '2': 'calendar', '3': 'tasks', '4': 'mindmap', '5': 'habits', '6': 'goals', '7': 'journal', '8': 'practices', '9': 'review' };
   if (e.altKey && map[e.key]) { e.preventDefault(); navigate(map[e.key]); }
   if (e.code === 'Space' && route() === 'focus') { e.preventDefault(); timer.toggle(); }
 });
 
 act('theme-menu', (el) => menu(el, THEMES.map(t => ({ icon: t.icon, label: t.name, check: (S.settings().theme || 'light') === t.id, onClick: () => actions.theme({ dataset: { v: t.id } }) })), { align: 'right' }));
 act('sidebar-toggle', () => setUI({ sidebarMini: !ui.sidebarMini }));
+act('projects-fold', () => setUI({ projectsOpen: !ui.projectsOpen }));
 act('buddy', (el) => { const sp = el.querySelector('.speech'); if (sp) sp.textContent = KAWAII_LINES[Math.floor(Math.random() * KAWAII_LINES.length)]; el.querySelector('svg')?.classList.remove('buddy-jump'); void el.offsetWidth; el.querySelector('svg')?.classList.add('buddy-jump'); });
 act('open-project', (el) => { setUI({ taskProject: el.dataset.id }); navigate('tasks'); });
 act('edit-project', (el) => projectModal(el.dataset.id));

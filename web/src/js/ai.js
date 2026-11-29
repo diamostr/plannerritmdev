@@ -2,6 +2,7 @@
 import * as S from './store.js';
 import { esc, uid, today, addDays, weekStart, fmtDay, fmtShort, fmtDayWd, moodEmoji, toHM, toMin, weekDays } from './util.js';
 import { act, ic, ui, setUI, toast, navigate, goSettings } from './ui.js';
+import { practicesContext, practicesBrief } from './views/practices.js';
 
 export const DEFAULT_PROMPT = `Ты — тёплый и внимательный ассистент в личном планере «Ритм». Сочетаешь подход психолога (КПТ, бережное отношение к себе, профилактика выгорания) и коуча (ясные цели, маленькие шаги, приоритизация).
 Правила:
@@ -231,9 +232,10 @@ function pageContext() {
       return ['Открыт экран «Привычки и цели».', 'Привычки (последние 14 дней):', ...hs.map(h => `- ${h.name}: серия ${S.habitStreak(h)}, лучшая ${S.habitBest(h)}, за 14 дней ${Array.from({ length: 14 }, (_, i) => addDays(t, -i)).filter(d => S.habitDone(h, d)).length}/14`),
         'Цели:', ...S.all('goals').filter(g => !g.archived).map(g => `- ${g.title}: прогресс ${Math.round(S.goalProgress(g) * 100)}%${g.deadline ? `, срок ${g.deadline}` : ''}; этапы: ${(g.milestones || []).map(m => (m.done ? '✓' : '○') + m.title).join(', ')}`)].join('\n');
     }
-    case 'journal': return ['Открыт «Дневник».', dayText(ui.journalDate || t), '\nКонтекст последних 14 дней:', periodText(14)].join('\n');
+    case 'journal': return ['Открыт «Дневник».', dayText(ui.journalDate || t), '\nКонтекст последних 14 дней:', periodText(14), practicesBrief() ? '\nПоследние записи в «Практиках»:\n' + practicesBrief() : ''].join('\n');
+    case 'practices': return practicesContext();
     case 'focus': return ['Открыт «Фокус» (помодоро).', `Сегодня в фокусе: ${S.focusMinutes(t, t)} мин.`, 'Задачи на сегодня:', ...S.tasksForDay(t).map(taskLine)].join('\n');
-    case 'review': return ['Открыт «Обзор недели».', periodText(7)].join('\n');
+    case 'review': return ['Открыт «Обзор недели».', periodText(7), practicesBrief() ? '\nПоследние записи в «Практиках»:\n' + practicesBrief() : ''].join('\n');
     default: return 'Открыт экран настроек.';
   }
 }
@@ -326,9 +328,10 @@ const SUGGEST = {
   goals: ['Разбей цель на этапы', 'Реалистичны ли сроки целей?'],
   journal: ['Проанализируй мою неделю', 'Проанализируй месяц', 'Какие паттерны ты видишь в настроении?'],
   focus: ['Помоги начать — я прокрастинирую', 'Что сделать за следующие 25 минут?'],
+  practices: ['Какую практику мне сейчас стоит сделать?', 'Что ты видишь в моих практиках?', 'Предложи шаги по моим записям'],
   review: ['Подведи итоги недели', 'Сформулируй 3 приоритета на следующую неделю'],
 };
-const routeName = () => ({ today: 'Сегодня', calendar: 'Календарь', tasks: 'Задачи', mindmap: 'Майндмап', habits: 'Привычки', goals: 'Цели', journal: 'Дневник', focus: 'Фокус', review: 'Обзор недели', settings: 'Настройки' })[(location.hash.replace(/^#\/?/, '') || 'today').split('?')[0]] || 'Сегодня';
+const routeName = () => ({ today: 'Сегодня', calendar: 'Календарь', tasks: 'Задачи', mindmap: 'Майндмап', habits: 'Привычки', goals: 'Цели', journal: 'Дневник', focus: 'Фокус', practices: 'Практики', review: 'Обзор недели', settings: 'Настройки' })[(location.hash.replace(/^#\/?/, '') || 'today').split('?')[0]] || 'Сегодня';
 
 export function chatPanel() {
   if (!chat.open) return '';

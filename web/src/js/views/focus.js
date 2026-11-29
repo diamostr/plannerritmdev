@@ -19,6 +19,7 @@ export default {
     const sounds = [['rain', 'rainy', 'Дождь'], ['cafe', 'local_cafe', 'Кафе'], ['forest', 'forest', 'Лес'], ['white', 'graphic_eq', 'Белый шум']];
     return `<div class="absolute inset-0 focus-bg flex flex-col">
       <div class="flex items-center justify-center pt-6 relative">
+        <a data-go="practices" class="absolute left-6 top-6 pill bg-card/80 border border-line !py-1.5 !px-3 text-muted hover:text-ink">${ic('arrow_back', 'text-[16px]')}Практики</a>
         <div class="flex bg-card/80 backdrop-blur border border-line rounded-full p-1 shadow-soft">${modes.map(([m, n]) => `<button class="px-4 py-1.5 rounded-full text-label ${T.mode === m ? 'bg-primary text-on-primary' : 'text-muted hover:text-ink'}" data-act="tm-mode" data-v="${m}">${n}</button>`).join('')}</div>
         <div class="absolute right-6 top-6 pill bg-card/80 border border-line !py-1.5 !px-3 text-ink">${ic('timer', 'text-[16px] text-primary')}${fmtDur(fm)} в фокусе сегодня</div>
       </div>

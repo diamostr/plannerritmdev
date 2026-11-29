@@ -45,7 +45,7 @@ function tasksCard(k) {
       ${list.map(t => {
         const late = t.due && t.due < today() && !S.isDone(t);
         const sub = (t.subtasks || []).length ? `${t.subtasks.filter(s => s.done).length}/${t.subtasks.length}` : '';
-        return `<div class="group flex items-center gap-3 py-2 px-1 rounded hover:bg-subtle/60">
+        return `<div class="group flex items-center gap-3 py-2 px-1 rounded hover:bg-subtle/60" data-ctx="${t.id}">
         <span class="chk ${S.isDone(t) ? 'on' : ''}" data-act="toggle-task" data-id="${t.id}">${S.isDone(t) ? ic('check', 'text-[14px]') : ''}</span>
         <span class="flex-1 min-w-0 cursor-pointer" data-act="open-task" data-id="${t.id}"><span class="block truncate ${S.isDone(t) ? 'line-through text-muted' : ''}">${esc(t.title)}</span>
           ${late || sub || t.scheduled ? `<span class="text-label ${late ? 'text-danger' : 'text-muted'}">${late ? 'просрочено · ' : ''}${t.scheduled ? 'в ' + t.scheduled.start + ' ' : ''}${sub ? '☑ ' + sub : ''}</span>` : ''}</span>
