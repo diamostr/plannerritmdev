@@ -23,3 +23,5 @@ func applyUpdate(file string) error {
 }
 
 const updateAssetHint = ""
+
+func runNativeWindow(url, dir string) int { return 1 }

@@ -22,7 +22,7 @@ import (
 var distFS embed.FS
 
 const port = 17321
-const appVersion = "1.6.4"
+const appVersion = "1.6.5"
 
 var quitCh = make(chan struct{}, 1)
 
@@ -354,6 +354,9 @@ func runningVersion(url string) (bool, string) {
 func main() {
 	url := fmt.Sprintf("http://127.0.0.1:%d/", port)
 	noBrowser := len(os.Args) > 1 && os.Args[1] == "--server"
+	if len(os.Args) > 2 && os.Args[1] == "--window" { // the window process (Windows)
+		os.Exit(runNativeWindow(os.Args[2], dataDir()))
+	}
 
 	cleanupAfterUpdate()
 	if len(os.Args) > 1 && os.Args[1] == "--after-update" {

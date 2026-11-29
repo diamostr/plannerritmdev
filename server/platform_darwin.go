@@ -265,3 +265,5 @@ func unzip(src, dst string) error {
 	}
 	return nil
 }
+
+func runNativeWindow(url, dir string) int { return 1 }

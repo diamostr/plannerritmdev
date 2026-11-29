@@ -39,8 +39,11 @@ func findBrowser() string {
 	return ""
 }
 
-// openWindow opens the app in its own window (Edge/Chrome "app" mode), or the default browser.
+// openWindow opens the app in its own native window (WebView2), else Edge/Chrome "app" mode, else the default browser.
 func openWindow(url, dir string) {
+	if nativeWindow(url, dir) {
+		return
+	}
 	if b := findBrowser(); b != "" {
 		profile := filepath.Join(filepath.Dir(dir), "window-profile")
 		cmd := exec.Command(b, "--app="+url, "--user-data-dir="+profile, "--window-size=1440,920",
