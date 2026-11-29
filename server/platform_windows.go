@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"syscall"
+	"time"
 	"unsafe"
 )
 
@@ -131,13 +132,20 @@ func platformDataDir() string { return "" }
 
 const updateAssetHint = "windows"
 
-// on Windows a running exe can be renamed but not overwritten
+// on Windows a running exe can be renamed but not overwritten.
+// The previous exe may still be held by a window that stayed open after an update,
+// so every update renames to a fresh name and the cleanup removes all leftovers it can.
+func oldExePattern(exe string) string { return strings.TrimSuffix(exe, ".exe") + ".old*.exe" }
+
 func cleanupAfterUpdate() {
 	exe, err := os.Executable()
 	if err != nil {
 		return
 	}
-	_ = os.Remove(strings.TrimSuffix(exe, ".exe") + ".old.exe")
+	matches, _ := filepath.Glob(oldExePattern(exe))
+	for _, m := range matches {
+		_ = os.Remove(m)
+	}
 }
 
 func applyUpdate(file string) error {
@@ -145,8 +153,11 @@ func applyUpdate(file string) error {
 	if err != nil {
 		return err
 	}
-	old := strings.TrimSuffix(exe, ".exe") + ".old.exe"
-	_ = os.Remove(old)
+	base := strings.TrimSuffix(exe, ".exe")
+	old := base + ".old.exe"
+	if err := os.Remove(old); err != nil && !os.IsNotExist(err) {
+		old = base + ".old-" + time.Now().Format("20060102-150405") + ".exe" // the usual name is still in use
+	}
 	if err := os.Rename(exe, old); err != nil {
 		return err
 	}
