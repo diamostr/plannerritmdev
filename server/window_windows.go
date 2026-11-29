@@ -324,6 +324,29 @@ func onNewWindow(this, sender, args uintptr) uintptr {
 	return 0
 }
 
+// the app's own page gets location (weather), notifications and clipboard without asking every time
+func onPermission(this, sender, args uintptr) uintptr {
+	var uri uintptr
+	var kind int32
+	if comCall(args, 3, uintptr(unsafe.Pointer(&uri))) != 0 { // get_Uri
+		return 0
+	}
+	u := ptrToString(uri)
+	pCoTaskMemFree.Call(uri)
+	comCall(args, 4, uintptr(unsafe.Pointer(&kind)))                               // get_PermissionKind
+	if strings.HasPrefix(u, wvOrigin()) && (kind == 3 || kind == 4 || kind == 6) { // geolocation, notifications, clipboard read
+		comCall(args, 7, 1) // put_State(ALLOW)
+	}
+	return 0
+}
+
+func wvOrigin() string {
+	if i := strings.Index(wvURL[len("http://"):], "/"); i >= 0 {
+		return wvURL[:len("http://")+i+1]
+	}
+	return wvURL
+}
+
 func onController(this, hr, controller uintptr) uintptr {
 	if int32(hr) < 0 || controller == 0 {
 		fail("controller: 0x" + strconv.FormatUint(uint64(uint32(hr)), 16))
@@ -355,7 +378,8 @@ func onController(this, hr, controller uintptr) uintptr {
 		comCall(settings, 2)
 	}
 	var token int64
-	comCall(wvView, 42, newHandler(syscall.NewCallback(onNewWindow)), uintptr(unsafe.Pointer(&token))) // add_NewWindowRequested
+	comCall(wvView, 21, newHandler(syscall.NewCallback(onPermission)), uintptr(unsafe.Pointer(&token))) // add_PermissionRequested
+	comCall(wvView, 42, newHandler(syscall.NewCallback(onNewWindow)), uintptr(unsafe.Pointer(&token)))  // add_NewWindowRequested
 	resizeWebView()
 	comCall(controller, 4, 1)                                 // put_IsVisible(TRUE)
 	comCall(wvView, 5, uintptr(unsafe.Pointer(utf16(wvURL)))) // Navigate
