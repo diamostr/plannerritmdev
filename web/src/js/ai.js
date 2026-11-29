@@ -20,20 +20,25 @@ export const DEFAULT_JOURNAL_PROMPT = `Сделай краткое резюме 
 Без заголовков и списков, тёплым живым текстом.`;
 
 const ACTIONS_HELP = `
-ВОЗМОЖНОСТЬ ДЕЙСТВОВАТЬ. Если пользователь просит что-то создать или изменить (или это явно поможет), в КОНЦЕ ответа добавь блок:
+ТЫ УМЕЕШЬ МЕНЯТЬ ПЛАНЕР. Ты встроен в приложение «Ритм» и можешь создавать, переносить, менять и удалять задачи, события, привычки, цели и ветки майндмапа. Никогда не отвечай, что не можешь управлять приложением, таблицей или экраном, и не предлагай пользователю сделать это вручную — вместо этого предложи действия.
+Как: в КОНЦЕ ответа добавь блок ровно в таком формате (JSON-массив):
 \`\`\`ritm-actions
-[ ...список действий в JSON... ]
+[{"type":"create_task","title":"Пример","due":"YYYY-MM-DD"}]
 \`\`\`
-Пользователь сам нажмёт «Применить». Доступные действия:
+Пользователь увидит список и сам нажмёт «Применить». Доступные действия:
 {"type":"create_task","title":"...","projectId":"id или пусто","due":"YYYY-MM-DD","priority":0-3,"description":"...","subtasks":["..."]}
 {"type":"add_subtasks","taskId":"id","items":["...","..."]}
-{"type":"update_task","taskId":"id","due":"YYYY-MM-DD","priority":0-3,"status":"idea|planned|doing|done"}
+{"type":"update_task","taskId":"id","title":"...","due":"YYYY-MM-DD","priority":0-3,"status":"idea|planned|doing|done","projectId":"id"}
+{"type":"delete_task","taskId":"id"}
 {"type":"schedule_task","taskId":"id","date":"YYYY-MM-DD","start":"HH:MM","duration":минуты}
 {"type":"create_event","title":"...","date":"YYYY-MM-DD","start":"HH:MM","end":"HH:MM"}
+{"type":"update_event","eventId":"id","title":"...","date":"YYYY-MM-DD","start":"HH:MM","end":"HH:MM"}
+{"type":"delete_event","eventId":"id"}
+{"type":"event_to_task","eventId":"id","due":"YYYY-MM-DD","projectId":"id или пусто"} — перенести событие из расписания в задачи (событие удалится)
 {"type":"add_mindmap_nodes","mapId":"id","parentId":"id узла","items":["текст" или {"text":"...","children":[...]}]}
 {"type":"create_habit","name":"...","target":1,"unit":""}
 {"type":"create_goal","title":"...","milestones":["..."]}
-Используй только id, которые есть в данных. Не добавляй блок, если действий не нужно.`;
+id бери только из данных на экране (они в квадратных скобках). Не добавляй блок, если действий не нужно.`;
 
 const cfg = () => S.settings();
 
@@ -245,7 +250,7 @@ function pageContext() {
   switch (r) {
     case 'today': {
       const items = S.itemsForDay(t);
-      return ['Открыт экран «Сегодня».', P, dayText(t), 'Расписание:', ...items.map(i => `- ${i.start || 'весь день'}–${i.end || ''} ${i.title} (${i.kind === 'task' ? 'задача' : 'событие'})`), 'Задачи на сегодня:', ...S.tasksForDay(t).map(taskLine),
+      return ['Открыт экран «Сегодня».', P, dayText(t), 'Расписание:', ...items.map(i => `- [${i.id}] ${i.start || 'весь день'}${i.end ? '–' + i.end : ''} ${i.title} (${i.kind === 'task' ? 'задача' : 'событие'})`), 'Задачи на сегодня:', ...S.tasksForDay(t).map(taskLine),
         'Главные 3: ' + (S.dayDoc(t).top3 || []).map(id => S.get('tasks', id)?.title).filter(Boolean).join('; ')].join('\n');
     }
     case 'tasks': {
@@ -257,7 +262,7 @@ function pageContext() {
     }
     case 'calendar': {
       const days = ui.calView === 'day' ? [ui.calDate] : weekDays(ui.calDate);
-      return ['Открыт «Календарь».', P, ...days.map(k => `${fmtDayWd(k)} (${k}): ` + (S.itemsForDay(k).map(i => `${i.start || 'весь день'}–${i.end || ''} ${i.title}`).join('; ') || 'свободно')),
+      return ['Открыт «Календарь».', P, ...days.map(k => `${fmtDayWd(k)} (${k}): ` + (S.itemsForDay(k).map(i => `[${i.id}] ${i.start || 'весь день'}${i.end ? '–' + i.end : ''} ${i.title} (${i.kind === 'task' ? 'задача' : 'событие'})`).join('; ') || 'свободно')),
         'Незапланированные задачи:', ...S.tasks().filter(x => !S.isDone(x) && !x.scheduled).slice(0, 40).map(x => taskLine(x) + (x.estimate ? ` · оценка ${x.estimate} мин` : ''))].join('\n');
     }
     case 'mindmap': {
@@ -287,17 +292,31 @@ function systemMessage() {
 }
 
 // ---------- actions ----------
-function parseActions(text) {
-  const m = text.match(/```ritm-actions\s*([\s\S]*?)```/);
-  if (!m) return null;
-  try { const a = JSON.parse(m[1]); return Array.isArray(a) ? a : [a]; } catch (e) { return null; }
+const ACT_TYPES = ['create_task', 'add_subtasks', 'update_task', 'delete_task', 'schedule_task', 'create_event', 'update_event', 'delete_event', 'event_to_task', 'add_mindmap_nodes', 'create_habit', 'create_goal'];
+function tryJSON(src) {
+  if (!src) return null;
+  const clean = src.trim().replace(/,\s*([\]}])/g, '$1');
+  try { const a = JSON.parse(clean); const list = (Array.isArray(a) ? a : a && Array.isArray(a.actions) ? a.actions : [a]).filter(x => x && ACT_TYPES.includes(x.type)); return list.length ? list : null; } catch (e) { return null; }
+}
+// weaker models don't always follow the format: accept ```ritm-actions, ```json and a bare JSON array of actions
+export function parseActions(text) {
+  if (!text) return null;
+  const blocks = [...text.matchAll(/```(?:ritm-actions|json|javascript|js)?\s*([\s\S]*?)```/g)].map(m => m[1]);
+  for (const b of blocks) { const a = tryJSON(b); if (a) return a; }
+  const bare = text.match(/\[\s*\{[\s\S]*"type"\s*:[\s\S]*\}\s*\]/);
+  return bare ? tryJSON(bare[0]) : null;
 }
 function describe(a) {
   const T = (id) => S.get('tasks', id)?.title || 'задача';
+  const E = (id) => S.get('events', id)?.title || 'событие';
   switch (a.type) {
     case 'create_task': return `Создать задачу «${a.title}»${a.due ? ` на ${fmtShort(a.due)}` : ''}${(a.subtasks || []).length ? ` (+${a.subtasks.length} подзадач)` : ''}`;
     case 'add_subtasks': return `Добавить ${a.items?.length || 0} подзадач к «${T(a.taskId)}»`;
-    case 'update_task': return `Изменить «${T(a.taskId)}»${a.due ? `: срок ${fmtShort(a.due)}` : ''}${a.status ? `, статус ${a.status}` : ''}`;
+    case 'update_task': return `Изменить «${T(a.taskId)}»${a.title ? ` → «${a.title}»` : ''}${a.due ? `: срок ${fmtShort(a.due)}` : ''}${a.status ? `, статус ${a.status}` : ''}`;
+    case 'delete_task': return `Удалить задачу «${T(a.taskId)}»`;
+    case 'update_event': return `Изменить событие «${E(a.eventId)}»${a.date ? ` → ${fmtShort(a.date)}` : ''}${a.start ? ` ${a.start}` : ''}`;
+    case 'delete_event': return `Удалить событие «${E(a.eventId)}»`;
+    case 'event_to_task': return `Перенести «${E(a.eventId)}» из расписания в задачи${a.due ? ` (срок ${fmtShort(a.due)})` : ''}`;
     case 'schedule_task': return `Запланировать «${T(a.taskId)}» на ${fmtShort(a.date)} ${a.start}`;
     case 'create_event': return `Событие «${a.title}» ${fmtShort(a.date)} ${a.start || ''}`;
     case 'add_mindmap_nodes': return `Добавить ${a.items?.length || 0} веток в майндмап`;
@@ -312,7 +331,11 @@ function apply(list) {
     try {
       if (a.type === 'create_task') { S.put('tasks', { title: a.title, projectId: S.project(a.projectId) ? a.projectId : '', due: a.due || null, priority: +a.priority || 0, status: 'planned', description: a.description || '', tags: [], comments: [], subtasks: (a.subtasks || []).map(x => ({ id: uid(), title: String(x), done: false })), order: Date.now() + n }, true); n++; }
       if (a.type === 'add_subtasks') { const t = S.get('tasks', a.taskId); if (t) { t.subtasks = [...(t.subtasks || []), ...(a.items || []).map(x => ({ id: uid(), title: String(x), done: false }))]; S.put('tasks', t, true); n++; } }
-      if (a.type === 'update_task') { const t = S.get('tasks', a.taskId); if (t) { if (a.due) t.due = a.due; if (a.priority != null) t.priority = +a.priority; if (a.status) { t.status = a.status; t.doneAt = a.status === 'done' ? Date.now() : null; } S.put('tasks', t, true); n++; } }
+      if (a.type === 'delete_task') { if (S.get('tasks', a.taskId)) { S.del('tasks', a.taskId); n++; } }
+      if (a.type === 'delete_event') { if (S.get('events', a.eventId)) { S.del('events', a.eventId); n++; } }
+      if (a.type === 'update_event') { const e = S.get('events', a.eventId); if (e) { if (a.title) e.title = a.title; if (a.date) e.date = a.date; if (a.start) { e.start = a.start; e.allDay = false; e.end = a.end || toHM(toMin(a.start) + 60); } else if (a.end) e.end = a.end; S.put('events', e, true); n++; } }
+      if (a.type === 'event_to_task') { const e = S.get('events', a.eventId); if (e) { S.put('tasks', { title: e.title, projectId: S.project(a.projectId) ? a.projectId : (e.projectId || ''), due: a.due || e.date || null, priority: 0, status: 'planned', description: e.notes || '', tags: [], comments: [], subtasks: [], order: Date.now() + n }, true); S.del('events', e.id); n++; } }
+      if (a.type === 'update_task') { const t = S.get('tasks', a.taskId); if (t) { if (a.title) t.title = a.title; if (a.projectId != null && (a.projectId === '' || S.project(a.projectId))) t.projectId = a.projectId; if (a.due) t.due = a.due; if (a.priority != null) t.priority = +a.priority; if (a.status) { t.status = a.status; t.doneAt = a.status === 'done' ? Date.now() : null; } S.put('tasks', t, true); n++; } }
       if (a.type === 'schedule_task') { const t = S.get('tasks', a.taskId); if (t) { t.scheduled = { date: a.date, start: a.start, duration: +a.duration || t.estimate || 30 }; S.put('tasks', t, true); n++; } }
       if (a.type === 'create_event') { S.put('events', { title: a.title, date: a.date, start: a.start || '', end: a.end || (a.start ? toHM(toMin(a.start) + 60) : ''), allDay: !a.start, remind: 15 }, true); n++; }
       if (a.type === 'create_habit') { S.put('habits', { name: a.name, icon: 'check_circle', color: 'sage', target: +a.target || 1, unit: a.unit || '', log: {}, order: Date.now() }, true); n++; }
@@ -340,7 +363,7 @@ function apply(list) {
 
 // ---------- tiny markdown ----------
 export function md(text) {
-  text = text.replace(/```ritm-actions[\s\S]*?(```|$)/g, '').trim();
+  text = text.replace(/```ritm-actions[\s\S]*?(```|$)/g, '').replace(/```(?:json|javascript|js)?\s*([\s\S]*?)```/g, (m, b) => tryJSON(b) ? '' : m).trim();
   const lines = esc(text).split('\n');
   let html = '', list = null;
   const inline = (s) => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*(?!\s)(.+?)\*(?!\*)/g, '$1<i>$2</i>').replace(/`([^`]+)`/g, '<code class="bg-subtle px-1 rounded text-[12px]">$1</code>');
@@ -429,6 +452,17 @@ function mountChat() {
   if (chat.justOpened) { chat.justOpened = false; setTimeout(() => ta.focus(), 30); }
 }
 
+// the user asked to change something (or the model refused) — worth asking for the actions explicitly
+const ACTION_WORDS = /(созда|добав|перенес|перемест|удали|убер|запланир|постав|измени|поменя|отмет|запиши|впиши|внеси|сделай задач|в задачи|в календар|в таблиц|в расписан|назнач|сдвин|раздели на|подзадач|заведи|оформи)/i;
+const REFUSAL = /(не могу|не умею|недоступн|нет возможности|не имею возможности|не получится|вручную|самостоятельно открыть|не в силах)/i;
+const wantsAction = (q, a) => ACTION_WORDS.test(q) || (REFUSAL.test(a) && ACTION_WORDS.test(a));
+const EXTRACT_PROMPT = `Ты — модуль приложения-планера «Ритм», который превращает просьбу пользователя в действия. Отвечай ТОЛЬКО одним блоком без пояснений:
+\`\`\`ritm-actions
+[ ...JSON-массив действий... ]
+\`\`\`
+Если действия не нужны — верни \`\`\`ritm-actions\n[]\n\`\`\`.
+` + ACTIONS_HELP.split('Доступные действия:')[1];
+
 export async function send(text, { system } = {}) {
   if (!requireAI()) return;
   chat.open = true;
@@ -446,6 +480,19 @@ export async function send(text, { system } = {}) {
       if (last) { last.innerHTML = md(full); box.scrollTop = box.scrollHeight; }
     }, { signal: chat.ctrl.signal });
     if (!reply.content) reply.content = '(пустой ответ)';
+    else if (!parseActions(reply.content) && wantsAction(text, reply.content)) {
+      reply.thinking = true; S.emit();
+      try {
+        const out = await aiOnce([{ role: 'system', content: EXTRACT_PROMPT + '\n\n=== ДАННЫЕ ПЛАНЕРА ===\n' + pageContext() + `\nСегодня ${today()}.` },
+          { role: 'user', content: `Просьба пользователя: ${text}\n\nОтвет ассистента: ${reply.content.slice(0, 2000)}\n\nВерни только блок ritm-actions.` }], { signal: chat.ctrl.signal, temperature: 0.1 });
+        const acts = parseActions(out);
+        if (acts) {
+          if (REFUSAL.test(reply.content)) reply.content = 'Сделаю. Проверь список и нажми «Применить».';
+          reply.content += '\n\n```ritm-actions\n' + JSON.stringify(acts) + '\n```';
+        }
+      } catch (er) { }
+      reply.thinking = false;
+    }
   } catch (e) {
     if (e.name === 'AbortError') reply.content += reply.content ? '\n\n_(остановлено)_' : '(остановлено)';
     else { reply.content = e.message || 'Ошибка'; reply.error = true; }
