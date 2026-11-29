@@ -7,6 +7,15 @@ export const T = Object.assign({ mode: 'focus', running: false, endsAt: 0, remai
   (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } })());
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Object.assign({}, T, { sound: T.sound }))); } catch (e) { } };
 
+// a session is in progress: running, or paused somewhere in the middle
+export const active = () => T.running || (T.remaining != null && T.remaining < total());
+// several windows: keep the timer in sync between them
+window.addEventListener('storage', (e) => {
+  if (e.key !== KEY) return;
+  try { const n = JSON.parse(e.newValue || '{}'); Object.assign(T, n); if (!T.running) sound.stop(); } catch (er) { }
+  S.emit();
+});
+
 export const durations = () => { const s = S.settings(); return { focus: (s.focusMin || 25) * 60, short: (s.shortMin || 5) * 60, long: (s.longMin || 15) * 60 }; };
 export const total = () => durations()[T.mode];
 export function left() {

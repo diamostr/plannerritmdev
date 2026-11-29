@@ -77,11 +77,12 @@ function focusCard() {
   const T = timer.T, tot = timer.total(), l = timer.left();
   const task = T.taskId && S.get('tasks', T.taskId);
   const r = 22, c = 2 * Math.PI * r;
-  return `<div class="card p-5 flex items-center gap-4">
+  return `<div class="card p-4 flex items-center gap-3">
     <a data-go="focus" class="relative w-[56px] h-[56px] shrink-0"><svg width="56" height="56"><circle cx="28" cy="28" r="${r}" fill="none" stroke="rgb(var(--line))" stroke-width="4"/>
       <circle data-timer-ring cx="28" cy="28" r="${r}" fill="none" stroke="#7C9A82" stroke-width="4" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (l / tot)}" transform="rotate(-90 28 28)"/></svg>
       <span class="absolute inset-0 flex items-center justify-center text-[11px] font-mono" data-timer>${timer.fmt(l)}</span></a>
-    <div class="flex-1 min-w-0"><div class="text-title">Фокус</div><div class="text-label text-muted truncate">${task ? esc(task.title) : T.mode === 'focus' ? 'Помодоро' : 'Перерыв'}</div></div>
+    <a data-go="focus" class="flex-1 min-w-0"><div class="text-title">${T.mode === 'focus' ? (T.running ? 'Фокус' : 'Пауза') : 'Перерыв'}</div><div class="text-label text-muted truncate">${task ? esc(task.title) : 'Без задачи'}</div></a>
+    <button class="w-9 h-9 rounded-full border border-line flex items-center justify-center text-muted hover:text-ink hover:bg-subtle" data-act="tm-stop" title="Остановить (время сохранится)">${ic('stop', 'text-[20px]')}</button>
     <button class="w-11 h-11 rounded-full bg-primary text-on-primary flex items-center justify-center hover:brightness-110" data-act="timer-toggle">${ic(T.running ? 'pause' : 'play_arrow', 'text-[24px]', true)}</button></div>`;
 }
 
@@ -154,7 +155,7 @@ export default {
       </div>
       <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-4">${scheduleCard(k)}</div>
       <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-5">${tasksCard(k)}</div>
-      <div class="col-span-12 @4xl:col-span-3 flex flex-col gap-5">${top3Card(k)}${focusCard()}${weekFocusCard()}</div>
+      <div class="col-span-12 @4xl:col-span-3 flex flex-col gap-5">${top3Card(k)}${timer.active() ? focusCard() : ''}${weekFocusCard()}</div>
       <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-5">${habitsCard(k)}</div>
       <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-4">${gratitudeCard(k)}</div>
       <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-3">${miniCal(k)}</div>
