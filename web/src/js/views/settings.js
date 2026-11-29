@@ -58,28 +58,47 @@ export default {
       </div>
       <div class="card p-6">${sec('ai', 'auto_awesome', 'Ассистент ИИ', `${esc(AI.providerName())}: чат, резюме дня, итоги недели`, AI.aiReady() ? '<span class="pill t-sage">подключён</span>' : '')}
         <div class="text-sm2 text-muted mb-3">Чат с ассистентом (кнопка ${ic('auto_awesome', 'text-[16px]')} вверху или ${MOD}+J) видит текущий экран. В дневнике он пишет резюме дня, в обзоре — итоги недели.</div>
-        <div class="grid grid-cols-2 @3xl:grid-cols-4 gap-2 mb-3">${Object.entries(AI.PROVIDERS).map(([id, P]) => `<button class="text-left rounded-md border px-3 py-2.5 transition ${AI.provider() === id ? 'border-primary bg-primary-c/40' : 'border-line hover:border-outline'}" data-act="set-ai-provider" data-p="${id}"><div class="text-body font-semibold">${P.name}</div><div class="text-label text-muted">${P.free}</div></button>`).join('')}</div>
         ${(() => {
-          const p = AI.provider(), P = AI.PROVIDERS[p], c = AI.pcfg();
-          const list = models.length ? models : P.models;
+          const all = AI.allProviders(), cur = AI.provider(), q = (aiFilter || '').toLowerCase().trim();
+          const TAG = { free: ['бесплатно', 't-sage'], ru: ['из РФ без VPN', 't-sky'], rub: ['₽', 't-sand'] };
+          const cardP = ([id, P]) => `<button class="text-left rounded-md border px-3 py-2.5 transition ${cur === id ? 'border-primary bg-primary-c/40' : 'border-line hover:border-outline'}" data-act="set-ai-provider" data-p="${id}" data-q="${esc((P.name + ' ' + (P.free || '') + ' ' + id).toLowerCase())}">
+            <div class="flex items-center gap-1.5"><span class="text-body font-semibold truncate flex-1">${esc(P.name)}</span>${AI.pcfg(id).key || (P.noKey && AI.pcfg(id).model) ? ic('check_circle', 'text-[16px] text-primary') : ''}</div>
+            <div class="text-label text-muted truncate">${esc(P.free || '')}</div>
+            ${(P.tags || []).length ? `<div class="flex gap-1 mt-1.5">${P.tags.map(t => TAG[t] ? `<span class="pill ${TAG[t][1]} !py-0 !px-1.5 !text-[10px]">${TAG[t][0]}</span>` : '').join('')}</div>` : ''}</button>`;
+          const match = ([id, P]) => !q || (P.name + ' ' + (P.free || '') + ' ' + id).toLowerCase().includes(q);
+          return `<div class="flex items-center gap-2 mb-3"><div class="relative flex-1 max-w-[320px]">${ic('search', 'absolute left-2.5 top-2 text-[18px] text-muted')}<input class="inp !pl-9 !py-1.5" placeholder="Найти сервис…" value="${esc(aiFilter || '')}" data-input="set-ai-filter" data-refocus="ai-filter"></div>
+              <span class="text-label text-muted">${Object.keys(all).length} подключений · ✓ — уже настроено</span></div>
+            ${AI.PROVIDER_GROUPS.map(([g, title]) => {
+              const items = Object.entries(all).filter(([, P]) => P.group === g).filter(match);
+              if (!items.length && !(g === 'custom' && !q)) return '';
+              return `<div class="mb-4 ai-grp"><div class="text-label text-muted mb-2">${title}</div><div class="grid grid-cols-2 @3xl:grid-cols-4 gap-2">${items.map(cardP).join('')}
+                ${g === 'custom' ? `<button class="text-left rounded-md border border-dashed border-line px-3 py-2.5 text-muted hover:text-ink hover:border-outline" data-act="set-ai-custom-add"><div class="text-body font-semibold flex items-center gap-1">${ic('add', 'text-[18px]')}Свой сервис</div><div class="text-label">любой OpenAI-совместимый</div></button>` : ''}</div></div>`;
+            }).join('')}`;
+        })()}
+        ${(() => {
+          const p = AI.provider(), P = AI.P_(p), c = AI.pcfg();
+          const list = models.length ? models : (P.models || []);
           const modelRow = row('Модель', `<div class="flex gap-2"><input class="inp w-56 font-mono text-[13px]" list="ai-models" value="${esc(c.model || P.model)}" placeholder="${p === 'ollama' ? 'нажмите ⟳' : ''}" data-change="set-ai-cfg" data-f="model"><datalist id="ai-models">${list.map(m => `<option value="${esc(m)}">`).join('')}</datalist><button class="btn-ghost !h-9" data-act="set-models" title="Загрузить список моделей">${ic('sync', 'text-[18px]')}</button></div>`,
-            { deepseek: 'deepseek-flash — быстрая и недорогая, deepseek-v4-pro — умнее, но дороже', openrouter: 'openrouter/free сам выбирает свободную бесплатную модель. ⟳ — показать все модели :free', gigachat: 'GigaChat-2 (Lite) — 250 млн бесплатных токенов в год, Pro и Max умнее, но токенов меньше', ollama: 'Модели, скачанные в Ollama. ⟳ — обновить список' }[p]);
-          const keyRow = P.keyLabel ? row(P.keyLabel, `<div class="flex gap-2"><input type="password" class="inp w-72 font-mono" value="${esc(c.key || '')}" placeholder="${esc(P.placeholder)}" data-change="set-ai-cfg" data-f="key" data-key-input><button class="icon-btn" data-act="set-showkey" title="Показать">${ic('visibility')}</button></div>`, P.keyHint) : '';
-          const G = AI.GUIDES[p];
+            { deepseek: 'deepseek-flash — быстрая и недорогая, deepseek-v4-pro — умнее, но дороже', openrouter: 'openrouter/free сам выбирает свободную бесплатную модель. ⟳ — показать все модели :free', gigachat: 'GigaChat-2 (Lite) — 250 млн бесплатных токенов в год, Pro и Max умнее, но токенов меньше', ollama: 'Модели, скачанные в Ollama. ⟳ — обновить список' }[p] || P.modelHint || '⟳ — загрузить список моделей сервиса (сначала вставьте ключ)');
+          const keyRow = !P.noKey ? row(P.keyLabel || 'API-ключ', `<div class="flex gap-2"><input type="password" class="inp w-72 font-mono" value="${esc(c.key || '')}" placeholder="${esc(P.placeholder)}" data-change="set-ai-cfg" data-f="key" data-key-input><button class="icon-btn" data-act="set-showkey" title="Показать">${ic('visibility')}</button></div>`, P.keyHint) : '';
+          const G = AI.guideFor(p);
           const guide = `<div class="rounded-md border border-line bg-subtle/60 p-4 mb-3">
             <div class="flex items-center gap-2 mb-2 text-body font-semibold">${ic('menu_book', 'text-[18px] text-primary')}Как подключить ${esc(P.name)}</div>
+            ${P.note ? `<div class="text-[12px] text-danger mb-2">${ic('info', 'text-[14px] align-[-2px]')} ${esc(P.note)}</div>` : ''}
             <ol class="list-decimal pl-5 space-y-1 text-sm2">${G.steps.map(t => `<li>${esc(t).replace(/(ollama pull [\w.:-]+)/g, '<span class="font-mono text-[12px] bg-card border border-line rounded px-1">$1</span>')}</li>`).join('')}</ol>
             <div class="flex flex-wrap gap-2 mt-3">${G.links.map(([t, u], i) => `<button class="${i ? 'btn-ghost' : 'btn-primary'} !h-9" data-act="open-ext" data-url="${esc(u)}">${ic('open_in_new', 'text-[17px]')}${esc(t)}</button>`).join('')}</div>
           </div>`;
-          const privacy = p === 'ollama'
+          const privacy = p === 'ollama' || P.local
             ? `<div class="rounded-md t-sage px-3 py-2 text-[12px] mb-2">${ic('lock', 'text-[15px]')} Модель работает прямо на этом компьютере — тексты никуда не отправляются, интернет не нужен.</div>`
             : `<div class="rounded-md t-peach px-3 py-2 text-[12px] mb-2">${ic('shield', 'text-[15px]')} Тексты, которые видит ассистент, отправляются на ${P.where}. Не вносите в планер персональные данные клиентов (ФИО, детали случаев) — или выберите Ollama.</div>`;
           const extra = p === 'deepseek'
             ? row('Режим размышления', `<button class="w-11 h-6 rounded-full relative transition ${s.aiThinking ? 'bg-primary' : 'bg-line'}" data-act="set-toggle" data-f="aiThinking"><span class="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${s.aiThinking ? 'left-[22px]' : 'left-0.5'}"></span></button>`, 'Модель дольше думает перед ответом — глубже, но медленнее и дороже')
               + row('Адрес API', `<input class="inp w-72 font-mono text-[12px]" value="${esc(c.base || 'https://api.deepseek.com')}" data-change="set-ai-cfg" data-f="base">`, 'Менять не нужно. Подойдёт любой OpenAI-совместимый сервис')
             : p === 'ollama' ? row('Адрес Ollama', `<input class="inp w-72 font-mono text-[12px]" value="${esc(c.base || 'http://127.0.0.1:11434')}" data-change="set-ai-cfg" data-f="base">`, 'Менять не нужно, если Ollama на этом компьютере')
+            : P.base || P.custom ? (P.custom ? row('Название', `<div class="flex gap-2"><input class="inp w-56" value="${esc(P.name)}" data-change="set-ai-custom" data-f="name" data-id="${p}"><button class="btn-text !h-9 text-danger" data-act="set-ai-custom-del" data-id="${p}">Удалить</button></div>`) + row('Адрес API', `<input class="inp w-72 font-mono text-[12px]" value="${esc(P.base)}" placeholder="https://…/v1" data-change="set-ai-custom" data-f="base" data-id="${p}">`, 'Например https://api.example.com/v1 или http://127.0.0.1:1234/v1') + row('Без ключа', `<button class="w-11 h-6 rounded-full relative transition ${P.noKey ? 'bg-primary' : 'bg-line'}" data-act="set-ai-custom-nokey" data-id="${p}"><span class="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${P.noKey ? 'left-[22px]' : 'left-0.5'}"></span></button>`, 'Для локальных моделей, которым ключ не нужен')
+              : row('Адрес API', `<input class="inp w-72 font-mono text-[12px]" value="${esc(c.base || P.base)}" data-change="set-ai-cfg" data-f="base">`, 'Менять не нужно'))
             : p === 'gigachat' ? row('Версия API', `<select class="inp w-56" data-change="set-ai-cfg" data-f="scope">${[['GIGACHAT_API_PERS', 'Физлицо'], ['GIGACHAT_API_B2B', 'ИП / юрлицо, предоплата'], ['GIGACHAT_API_CORP', 'ИП / юрлицо, постоплата']].map(([v, t]) => `<option value="${v}" ${(c.scope || 'GIGACHAT_API_PERS') === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`, 'Указана в личном кабинете рядом с ключом. Для Freemium — «Физлицо»') : '';
-          return guide + privacy + keyRow + modelRow + extra;
+          return guide + privacy + (P.custom ? extra + keyRow + modelRow : keyRow + modelRow + extra);
         })()}
         ${row('Резюме дня автоматически', `<button class="w-11 h-6 rounded-full relative transition ${s.aiAutoSummary !== false ? 'bg-primary' : 'bg-line'}" data-act="set-toggle" data-f="aiAutoSummary"><span class="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${s.aiAutoSummary !== false ? 'left-[22px]' : 'left-0.5'}"></span></button>`, 'Для заполненных прошедших дней (и сегодняшнего после 20:00) при открытии дневника')}
         <div class="py-4 border-b border-line"><div class="flex items-center justify-between mb-2"><div><div class="text-body">Системный промт ассистента</div><div class="text-label text-muted">Кто он, как говорит, на что опирается. Действует во всех ответах</div></div><button class="btn-text !h-8" data-act="set-prompt-reset" data-f="aiPrompt">Вернуть стандартный</button></div>
@@ -93,7 +112,7 @@ export default {
         <button class="btn-ghost mt-3" data-act="new-project">${ic('add', 'text-[18px]')}Новый проект</button>
       </div>
       <div class="card p-6">${sec('data', 'database', 'Данные', 'Всё хранится локально, без облака')}
-        <div class="text-sm2 text-muted mb-2">Все данные хранятся только на этом компьютере${S.dataDir ? `, в папке:<div class="font-mono text-[12px] text-ink bg-subtle rounded px-2 py-1 mt-1 break-all">${esc(S.dataDir)}</div>` : '.'} Резервная копия делается автоматически раз в день (хранятся 30 последних).</div>
+        <div class="text-sm2 text-muted mb-2">Все данные хранятся только на этом компьютере${S.dataDir ? `, в папке:<div class="font-mono text-[12px] text-ink bg-subtle rounded px-2 py-1 mt-1 break-all">${esc(S.dataDir)}</div>` : '.'} Изменения записываются сразу; автокопии — каждые 10 минут, пока вы что-то меняете, и одна за каждый день.</div>
         <div class="text-label text-muted mb-4">Задач: ${counts.tasks} · событий: ${counts.events} · записей в дневнике: ${counts.journal} · привычек: ${counts.habits}</div>
         <div class="flex flex-wrap gap-2">
           <button class="btn-ghost" data-act="set-export">${ic('download', 'text-[18px]')}Скачать резервную копию</button>
@@ -106,7 +125,7 @@ export default {
         <div class="text-sm2 text-muted mb-3">Все изменения записываются в базу сразу. Копии: каждые 10 минут, пока вы что-то меняете (последние 48), и одна за каждый день (30 дней). Перед восстановлением текущие данные тоже сохранятся в копию.</div>
         <div class="flex flex-col divide-y divide-line">${backups.map(b => `<div class="flex items-center justify-between py-2 text-sm2"><span class="flex-1">${new Date(b.time * 1000).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} <span class="text-muted">· ${b.name.startsWith('auto-') ? 'автосохранение' : b.name.startsWith('ritm-') ? 'копия за день' : b.name.startsWith('before-') ? 'до восстановления' : esc(b.name.replace('.json', ''))}</span></span><span class="text-muted">${Math.round(b.size / 1024)} КБ</span><button class="btn-text !h-8" data-act="set-restore" data-n="${esc(b.name)}">Восстановить</button></div>`).join('') || '<div class="text-muted py-2">Копий пока нет</div>'}</div></div>` : ''}
       <div class="card p-6">${sec('upd', 'system_update', 'Обновления', 'Новые версии приходят из GitHub Releases')}
-        ${row('Установленная версия', `<span class="font-mono">${UPD.current || '1.7.3'} · ${isMac ? 'macOS' : 'Windows'}</span>`)}
+        ${row('Установленная версия', `<span class="font-mono">${UPD.current || '1.7.4'} · ${isMac ? 'macOS' : 'Windows'}</span>`)}
         ${row('Репозиторий GitHub', `<input class="inp w-72 font-mono text-[12px]" value="${esc(s.updateRepo || DEFAULT_REPO)}" data-change="set-field" data-f="updateRepo" placeholder="владелец/репозиторий">`, 'Обновления берутся из раздела Releases')}
         ${row('Токен GitHub', `<input type="password" class="inp w-72 font-mono text-[12px]" value="${esc(s.githubToken || '')}" data-change="set-field" data-f="githubToken" placeholder="только для закрытого репозитория">`, 'Нужен, только если репозиторий закрытый: GitHub → Settings → Developer settings → Fine-grained tokens, доступ Contents: Read-only')}
         <div class="pt-4 flex items-center gap-3 flex-wrap">
@@ -119,7 +138,7 @@ export default {
       <div class="card p-6 text-sm2">${sec('keys', 'keyboard', 'Горячие клавиши', 'Чтобы не тянуться к мышке')}
         <div class="grid grid-cols-2 gap-y-2 gap-x-6">${[[`${MOD} + K`, 'Поиск и переходы'], [`${MOD} + J`, 'Ассистент ИИ'], [`${MOD} + плюс / минус`, 'Масштаб интерфейса'], ['N', 'Новая задача'], [`${MOD} + Shift + Пробел`, 'Быстрая запись'], [isMac ? '⌥ + 1…9' : 'Alt + 1…9', 'Переключение разделов'], ['Пробел (в «Фокусе»)', 'Старт / пауза таймера'], ['Esc', 'Закрыть окно или панель'], ['Tab / Enter (майндмап)', 'Новая ветка / соседний узел'], ['Delete (майндмап)', 'Удалить узел']].map(([k, d]) => `<div class="flex items-center gap-3"><span class="font-mono text-[12px] bg-subtle border border-line rounded px-2 py-0.5 whitespace-nowrap">${k}</span><span class="text-muted">${d}</span></div>`).join('')}</div>
       </div>
-      <div class="text-center text-label text-muted pb-4">Ритм · личный планер · версия ${UPD.current || '1.7.3'}</div>
+      <div class="text-center text-label text-muted pb-4">Ритм · личный планер · версия ${UPD.current || '1.7.4'}</div>
     </div></div>`;
   },
 };
@@ -147,12 +166,35 @@ act('set-models', async () => {
   try {
     models = await AI.aiModels();
     if (!models.length) { toast(AI.provider() === 'ollama' ? 'В Ollama нет скачанных моделей — выполните ollama pull qwen3:8b' : 'Список моделей пуст'); return; }
-    if (AI.provider() === 'ollama' && !AI.pcfg().model) AI.setPcfg('model', models[0]);
+    if (!AI.pcfg().model && !AI.P_().model) AI.setPcfg('model', models[0]);
     toast(`Найдено моделей: ${models.length}. Выберите в поле «Модель»`); S.emit();
   } catch (e) { toast('Не удалось получить список: ' + e.message); }
 });
-act('set-ai-provider', (el) => { const s = S.settings(); if (s.aiProvider === el.dataset.p) return; s.aiProvider = el.dataset.p; models = []; S.put('settings', s); if (el.dataset.p === 'ollama' && !AI.pcfg('ollama').model) setTimeout(() => document.querySelector('[data-act="set-models"]')?.click(), 50); });
-act('set-ai-cfg', (el) => AI.setPcfg(el.dataset.f, el.value.trim()));
+let aiFilter = '';
+act('set-ai-filter', (el) => {
+  aiFilter = el.value; const q = aiFilter.toLowerCase().trim();
+  document.querySelectorAll('[data-act="set-ai-provider"]').forEach(c => { c.style.display = !q || c.dataset.q.includes(q) ? '' : 'none'; });
+  document.querySelectorAll('.ai-grp').forEach(g => { g.style.display = !q || [...g.querySelectorAll('[data-act="set-ai-provider"]')].some(c => c.style.display !== 'none') ? '' : 'none'; });
+});
+act('set-ai-custom-add', () => {
+  const st = S.settings(); const id = 'c-' + Math.random().toString(36).slice(2, 8);
+  st.aiCustom = [...(st.aiCustom || []), { id, name: 'Свой сервис', base: '', noKey: false }];
+  st.aiProvider = id; models = []; S.put('settings', st);
+  setTimeout(() => document.querySelector('[data-change="set-ai-custom"][data-f="base"]')?.focus(), 80);
+});
+act('set-ai-custom', (el) => { const st = S.settings(); st.aiCustom = (st.aiCustom || []).map(c => c.id === el.dataset.id ? { ...c, [el.dataset.f]: el.value.trim() } : c); models = []; S.put('settings', st); if (el.dataset.f === 'base') autoModels(); });
+act('set-ai-custom-nokey', (el) => { const st = S.settings(); st.aiCustom = (st.aiCustom || []).map(c => c.id === el.dataset.id ? { ...c, noKey: !c.noKey } : c); S.put('settings', st); });
+act('set-ai-custom-del', async (el) => {
+  if (!(await confirmBox('Удалить это подключение?'))) return;
+  const st = S.settings(); st.aiCustom = (st.aiCustom || []).filter(c => c.id !== el.dataset.id);
+  if (st.aiCfg) delete st.aiCfg[el.dataset.id];
+  if (st.aiProvider === el.dataset.id) st.aiProvider = 'deepseek';
+  S.put('settings', st);
+});
+const needModels = () => { const P = AI.P_(), c = AI.pcfg(); return !c.model && !P.model && (P.noKey || c.key) && (P.base || P.noKey || AI.provider() === 'ollama'); };
+const autoModels = () => { if (needModels()) setTimeout(() => document.querySelector('[data-act="set-models"]')?.click(), 60); };
+act('set-ai-provider', (el) => { const s = S.settings(); if (s.aiProvider === el.dataset.p) return; s.aiProvider = el.dataset.p; models = []; S.put('settings', s); autoModels(); });
+act('set-ai-cfg', (el) => { AI.setPcfg(el.dataset.f, el.value.trim()); if (el.dataset.f === 'key' || el.dataset.f === 'base') { models = []; autoModels(); } });
 act('set-ai-test', async () => {
   testing = true; S.emit();
   let msg;

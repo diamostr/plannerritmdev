@@ -12,7 +12,7 @@ import (
 
 // AI proxy: the browser can't call the DeepSeek API directly (CORS), so the local server forwards requests.
 type aiReq struct {
-	Provider string          `json:"provider"` // deepseek (default, any OpenAI-compatible) | openrouter | gigachat | ollama
+	Provider string          `json:"provider"` // deepseek | openai (any OpenAI-compatible base) | openrouter | gigachat | ollama
 	Base     string          `json:"base"`
 	Key      string          `json:"key"`
 	Scope    string          `json:"scope"` // GigaChat: GIGACHAT_API_PERS | GIGACHAT_API_B2B | GIGACHAT_API_CORP
@@ -49,16 +49,21 @@ func aiTarget(r *http.Request, in aiReq) (base, auth string, client *http.Client
 		return gigaAPI, "Bearer " + tok, gigaClient(), 0, ""
 	case "openrouter":
 		base = "https://openrouter.ai/api/v1"
-	default:
+	default: // deepseek and any other OpenAI-compatible service (the app sends its base URL)
 		base = aiBase(in.Base)
 	}
-	if strings.TrimSpace(in.Key) == "" {
+	local := strings.HasPrefix(base, "http://127.0.0.1") || strings.HasPrefix(base, "http://localhost")
+	key := strings.TrimSpace(in.Key)
+	if key == "" && !local {
 		return "", "", nil, 400, "Не указан API-ключ"
 	}
-	if !strings.HasPrefix(base, "https://") {
-		return "", "", nil, 400, "Адрес API должен начинаться с https://"
+	if !strings.HasPrefix(base, "https://") && !local {
+		return "", "", nil, 400, "Адрес API должен начинаться с https:// (или http://127.0.0.1 для моделей на этом компьютере)"
 	}
-	return base, "Bearer " + strings.TrimSpace(in.Key), client, 0, ""
+	if key != "" {
+		auth = "Bearer " + key
+	}
+	return base, auth, client, 0, ""
 }
 
 func aiHeaders(req *http.Request, in aiReq, auth string) {
@@ -78,6 +83,9 @@ func aiConnErr(in aiReq, err error) string {
 	}
 	if in.Provider == "gigachat" && strings.Contains(err.Error(), "certificate") {
 		return "Не удалось проверить сертификат GigaChat. Установите сертификат НУЦ Минцифры (gosuslugi.ru/crt) или проверьте интернет: " + err.Error()
+	}
+	if b := aiBase(in.Base); strings.HasPrefix(b, "http://127.0.0.1") || strings.HasPrefix(b, "http://localhost") {
+		return "Модель на этом компьютере не отвечает по адресу " + b + ". Запустите LM Studio (Developer → Start server) или проверьте адрес"
 	}
 	return "Нет соединения с сервисом ИИ: " + err.Error()
 }

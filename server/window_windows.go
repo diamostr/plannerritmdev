@@ -378,8 +378,8 @@ func onController(this, hr, controller uintptr) uintptr {
 		comCall(settings, 2)
 	}
 	var token int64
-	comCall(wvView, 21, newHandler(syscall.NewCallback(onPermission)), uintptr(unsafe.Pointer(&token))) // add_PermissionRequested
-	comCall(wvView, 42, newHandler(syscall.NewCallback(onNewWindow)), uintptr(unsafe.Pointer(&token)))  // add_NewWindowRequested
+	comCall(wvView, 23, newHandler(syscall.NewCallback(onPermission)), uintptr(unsafe.Pointer(&token))) // add_PermissionRequested
+	comCall(wvView, 44, newHandler(syscall.NewCallback(onNewWindow)), uintptr(unsafe.Pointer(&token)))  // add_NewWindowRequested
 	resizeWebView()
 	comCall(controller, 4, 1)                                 // put_IsVisible(TRUE)
 	comCall(wvView, 5, uintptr(unsafe.Pointer(utf16(wvURL)))) // Navigate

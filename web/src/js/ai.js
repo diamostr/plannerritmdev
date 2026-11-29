@@ -38,12 +38,52 @@ const ACTIONS_HELP = `
 const cfg = () => S.settings();
 
 // ---------- providers ----------
+// Catalogue of AI providers. Everything except GigaChat and Ollama speaks the OpenAI chat API, so a provider
+// is just a base URL + key; `custom` providers added by the user live in settings.aiCustom.
+// group: free | router | official | local | custom; tags: free (есть бесплатное), ru (работает из РФ без VPN), rub (оплата в рублях)
 export const PROVIDERS = {
-  deepseek: { name: 'DeepSeek', model: 'deepseek-flash', models: ['deepseek-flash', 'deepseek-v4-pro'], keyLabel: 'API-ключ', keyHint: 'platform.deepseek.com → API keys', placeholder: 'sk-…', where: 'серверы DeepSeek (Китай)', free: 'платно, но недорого' },
-  openrouter: { name: 'OpenRouter', model: 'openrouter/free', models: ['openrouter/free'], keyLabel: 'API-ключ', keyHint: 'openrouter.ai → Keys (бесплатно). Модели с «:free» в названии ничего не стоят: 50 запросов в день', placeholder: 'sk-or-…', where: 'OpenRouter и сервис выбранной модели', free: 'бесплатные модели :free' },
-  gigachat: { name: 'GigaChat', model: 'GigaChat-2', models: ['GigaChat-2', 'GigaChat-2-Pro', 'GigaChat-2-Max'], keyLabel: 'Ключ авторизации', keyHint: 'developers.sber.ru → Studio → проект GigaChat API → «Ключ авторизации». Freemium для физлиц бесплатный', placeholder: 'длинный ключ, оканчивается на ==', where: 'серверы Сбера (Россия)', free: 'Freemium для физлиц' },
-  ollama: { name: 'Ollama', model: '', models: [], keyLabel: '', keyHint: '', placeholder: '', where: '', free: 'бесплатно, на этом компьютере' },
+  // — бесплатно или с бесплатным тарифом —
+  gigachat: { group: 'free', tags: ['free', 'ru'], name: 'GigaChat', model: 'GigaChat-2', models: ['GigaChat-2', 'GigaChat-2-Pro', 'GigaChat-2-Max'], keyLabel: 'Ключ авторизации', keyHint: 'developers.sber.ru → Studio → проект GigaChat API → «Ключ авторизации». Freemium для физлиц бесплатный', placeholder: 'длинный ключ, оканчивается на ==', where: 'серверы Сбера (Россия)', free: 'Freemium для физлиц' },
+  openrouter: { group: 'free', tags: ['free'], name: 'OpenRouter', base: 'https://openrouter.ai/api/v1', model: 'openrouter/free', models: ['openrouter/free'], keyHint: 'openrouter.ai → Keys (бесплатно). Модели с «:free» в названии ничего не стоят: 50 запросов в день', placeholder: 'sk-or-…', where: 'OpenRouter и сервис выбранной модели', free: 'сотни моделей, есть :free' },
+  groq: { group: 'free', tags: ['free'], name: 'Groq', base: 'https://api.groq.com/openai/v1', model: 'llama-3.3-70b-versatile', keyUrl: 'https://console.groq.com/keys', site: 'console.groq.com', placeholder: 'gsk_…', where: 'серверы Groq (США)', free: 'бесплатный тариф, очень быстрый' },
+  gemini: { group: 'free', tags: ['free'], name: 'Google Gemini', base: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-flash-latest', keyUrl: 'https://aistudio.google.com/apikey', site: 'aistudio.google.com', placeholder: 'AIza…', where: 'серверы Google', free: 'бесплатный тариф', note: 'Из России без VPN не работает' },
+  mistral: { group: 'free', tags: ['free'], name: 'Mistral', base: 'https://api.mistral.ai/v1', model: 'mistral-small-latest', keyUrl: 'https://console.mistral.ai/api-keys', site: 'console.mistral.ai', where: 'серверы Mistral (Франция)', free: 'бесплатный тариф Experiment' },
+  cerebras: { group: 'free', tags: ['free'], name: 'Cerebras', base: 'https://api.cerebras.ai/v1', model: '', keyUrl: 'https://cloud.cerebras.ai', site: 'cloud.cerebras.ai', placeholder: 'csk-…', where: 'серверы Cerebras (США)', free: 'бесплатный тариф' },
+  github: { group: 'free', tags: ['free', 'ru'], name: 'GitHub Models', base: 'https://models.github.ai/inference', model: 'openai/gpt-4.1-mini', keyLabel: 'Токен GitHub', keyUrl: 'https://github.com/settings/personal-access-tokens/new', site: 'github.com', placeholder: 'github_pat_…', where: 'серверы GitHub / Microsoft', free: 'бесплатно с лимитами по GitHub-токену', modelHint: 'Названия моделей — в каталоге github.com/marketplace/models (например openai/gpt-4.1-mini, deepseek/DeepSeek-V3-0324)', steps: ['Откройте создание токена на GitHub (fine-grained token)', 'В разделе Permissions → Account permissions выберите «Models: Read-only»', 'Создайте токен, скопируйте и вставьте ниже'] },
+  zhipu: { group: 'free', tags: ['free', 'ru'], name: 'GLM (Zhipu)', base: 'https://open.bigmodel.cn/api/paas/v4', model: '', keyUrl: 'https://open.bigmodel.cn/usercenter/apikeys', site: 'open.bigmodel.cn', where: 'серверы Zhipu (Китай)', free: 'есть бесплатные Flash-модели' },
+  // — роутеры: много моделей по одному ключу —
+  teamorouter: { group: 'router', tags: ['free'], name: 'TeamoRouter', base: 'https://api.teamorouter.com/v1', model: '', keyUrl: 'https://teamorouter.com/dashboard?tab=api-keys', site: 'teamorouter.com', where: 'TeamoRouter и сервис выбранной модели', free: 'Claude, GPT, Gemini и др., есть Free-модели' },
+  aitunnel: { group: 'router', tags: ['ru', 'rub'], name: 'AITUNNEL', base: 'https://api.aitunnel.ru/v1', model: '', keyUrl: 'https://aitunnel.ru', site: 'aitunnel.ru', placeholder: 'sk-aitunnel-…', where: 'AITUNNEL (Россия) и сервис выбранной модели', free: 'GPT, Claude, Gemini — оплата в рублях' },
+  proxyapi: { group: 'router', tags: ['ru', 'rub'], name: 'ProxyAPI', base: 'https://api.proxyapi.ru/openai/v1', model: '', keyUrl: 'https://console.proxyapi.ru/keys', site: 'proxyapi.ru', where: 'ProxyAPI (Россия) и OpenAI', free: 'модели OpenAI — оплата в рублях' },
+  together: { group: 'router', tags: ['free'], name: 'Together AI', base: 'https://api.together.xyz/v1', model: '', keyUrl: 'https://api.together.ai/settings/api-keys', site: 'together.ai', where: 'серверы Together (США)', free: 'открытые модели, стартовые кредиты' },
+  huggingface: { group: 'router', tags: ['free'], name: 'Hugging Face', base: 'https://router.huggingface.co/v1', model: '', keyLabel: 'Токен', keyUrl: 'https://huggingface.co/settings/tokens', site: 'huggingface.co', placeholder: 'hf_…', where: 'Hugging Face и провайдеры моделей', free: 'бесплатные кредиты каждый месяц' },
+  nvidia: { group: 'router', tags: ['free'], name: 'NVIDIA NIM', base: 'https://integrate.api.nvidia.com/v1', model: '', keyUrl: 'https://build.nvidia.com', site: 'build.nvidia.com', placeholder: 'nvapi-…', where: 'серверы NVIDIA', free: 'бесплатные кредиты' },
+  // — официальные API —
+  deepseek: { group: 'official', tags: ['ru'], name: 'DeepSeek', model: 'deepseek-flash', models: ['deepseek-flash', 'deepseek-v4-pro'], keyHint: 'platform.deepseek.com → API keys', placeholder: 'sk-…', where: 'серверы DeepSeek (Китай)', free: 'платно, но недорого' },
+  openai: { group: 'official', tags: [], name: 'OpenAI', base: 'https://api.openai.com/v1', model: '', keyUrl: 'https://platform.openai.com/api-keys', site: 'platform.openai.com', placeholder: 'sk-…', where: 'серверы OpenAI (США)', free: 'GPT, платно', note: 'Из России без VPN не работает' },
+  anthropic: { group: 'official', tags: [], name: 'Anthropic Claude', base: 'https://api.anthropic.com/v1', model: 'claude-haiku-5-5', keyUrl: 'https://console.anthropic.com/settings/keys', site: 'console.anthropic.com', placeholder: 'sk-ant-…', where: 'серверы Anthropic (США)', free: 'Claude, платно', note: 'Из России без VPN не работает' },
+  xai: { group: 'official', tags: [], name: 'xAI Grok', base: 'https://api.x.ai/v1', model: '', keyUrl: 'https://console.x.ai', site: 'console.x.ai', placeholder: 'xai-…', where: 'серверы xAI (США)', free: 'Grok, платно' },
+  moonshot: { group: 'official', tags: [], name: 'Kimi (Moonshot)', base: 'https://api.moonshot.ai/v1', model: '', keyUrl: 'https://platform.moonshot.ai/console/api-keys', site: 'platform.moonshot.ai', where: 'серверы Moonshot (Китай)', free: 'недорого' },
+  qwen: { group: 'official', tags: [], name: 'Qwen (Alibaba)', base: 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', model: '', keyUrl: 'https://modelstudio.console.alibabacloud.com', site: 'alibabacloud.com', where: 'серверы Alibaba Cloud', free: 'есть бесплатная квота' },
+  // — на своём компьютере —
+  ollama: { group: 'local', tags: ['free', 'ru'], name: 'Ollama', model: '', models: [], noKey: true, where: '', free: 'бесплатно, на этом компьютере' },
+  lmstudio: { group: 'local', tags: ['free', 'ru'], name: 'LM Studio', base: 'http://127.0.0.1:1234/v1', model: '', noKey: true, local: true, keyUrl: 'https://lmstudio.ai', where: '', free: 'бесплатно, на этом компьютере', steps: ['Скачайте и установите LM Studio', 'Скачайте модель внутри LM Studio (например Qwen3 8B)', 'Откройте вкладку Developer и включите «Start server»', 'Нажмите ⟳ рядом с «Модель» и выберите её'] },
 };
+export const PROVIDER_GROUPS = [['free', 'Бесплатно или с бесплатным тарифом'], ['router', 'Роутеры — много моделей по одному ключу'], ['official', 'Официальные API'], ['local', 'На своём компьютере'], ['custom', 'Свои подключения']];
+// all providers including the ones added by the user
+export function allProviders() {
+  const out = { ...PROVIDERS };
+  for (const c of (cfg().aiCustom || [])) out[c.id] = { group: 'custom', tags: c.noKey ? ['free'] : [], name: c.name || 'Свой сервис', base: c.base || '', model: '', custom: true, noKey: !!c.noKey, local: /^http:\/\/(127\.0\.0\.1|localhost)/.test(c.base || ''), where: (c.base || '').replace(/^https?:\/\//, '').split('/')[0] || 'выбранный сервис', free: (c.base || '').replace(/^https?:\/\//, '').split('/')[0] || 'OpenAI-совместимый' };
+  return out;
+}
+export const P_ = (p = provider()) => allProviders()[p] || PROVIDERS.deepseek;
+// generic connection guide for providers without their own
+export function guideFor(p) {
+  if (GUIDES[p]) return GUIDES[p];
+  const P = P_(p);
+  if (P.custom) return { steps: ['Подойдёт любой сервис, совместимый с OpenAI API (раздел «OpenAI-compatible» в его документации)', 'Укажите адрес API — обычно он оканчивается на /v1', 'Вставьте ключ, нажмите ⟳ рядом с «Модель» и выберите модель'], links: [] };
+  return { steps: P.steps || [`Зарегистрируйтесь на ${P.site || 'сайте сервиса'}`, `Создайте ${(P.keyLabel || 'API-ключ').toLowerCase()} и скопируйте его`, 'Вставьте его в поле ниже, нажмите ⟳ рядом с «Модель», выберите модель и проверьте подключение'], links: P.keyUrl ? [[P.noKey ? `Открыть ${P.name}` : 'Получить ключ', P.keyUrl]] : [] };
+}
 // step-by-step connection guides shown in Settings → AI
 export const GUIDES = {
   deepseek: { steps: ['Зарегистрируйтесь на platform.deepseek.com (почта или Google)', 'Пополните баланс — хватит пары долларов на месяцы', 'Откройте «API keys» → «Create new API key» и скопируйте ключ', 'Вставьте ключ в поле ниже и нажмите «Проверить подключение»'],
@@ -61,8 +101,8 @@ export async function openExternal(url) {
 }
 act('open-ext', (el) => openExternal(el.dataset.url));
 
-export const provider = () => PROVIDERS[cfg().aiProvider] ? cfg().aiProvider : 'deepseek';
-export const providerName = () => PROVIDERS[provider()].name;
+export const provider = () => allProviders()[cfg().aiProvider] ? cfg().aiProvider : 'deepseek';
+export const providerName = () => P_().name;
 // DeepSeek keeps the old top-level fields (aiKey/aiModel/aiBase) for compatibility; others live in aiCfg[provider]
 export function pcfg(p = provider()) {
   const s = cfg();
@@ -75,17 +115,17 @@ export function setPcfg(field, value, p = provider()) {
   else { s.aiCfg = s.aiCfg || {}; s.aiCfg[p] = { ...(s.aiCfg[p] || {}), [field]: value }; }
   S.put('settings', s);
 }
-export const aiReady = () => provider() === 'ollama' ? !!pcfg().model : !!(pcfg().key || '').trim();
+export const aiReady = () => { const P = P_(), c = pcfg(); return P.noKey ? !!c.model : !!(c.key || '').trim() && !!(c.model || P.model); };
 // if no AI is connected: show a hint and open Settings → AI; returns false so callers stop
 export function requireAI() {
   if (aiReady()) return true;
   chat.open = false;
-  toast(provider() === 'ollama' ? 'Ollama подключена не до конца — выберите модель' : 'Сначала подключите ИИ — это займёт пару минут');
+  toast(P_().noKey ? `${providerName()} подключён не до конца — выберите модель` : (pcfg().key ? 'Выберите модель ИИ в настройках' : 'Сначала подключите ИИ — это займёт пару минут'));
   goSettings('ai');
   return false;
 }
-export const notReadyText = () => provider() === 'ollama' ? 'Выберите модель Ollama в Настройках' : `Добавьте ${PROVIDERS[provider()].keyLabel.toLowerCase()} ${providerName()} в Настройках`;
-const reqBase = () => { const p = provider(), c = pcfg(); return { provider: p, base: c.base, key: (c.key || '').trim(), scope: c.scope || '' }; };
+export const notReadyText = () => P_().noKey || pcfg().key ? `Выберите модель ${providerName()} в Настройках` : `Добавьте ${(P_().keyLabel || 'API-ключ').toLowerCase()} ${providerName()} в Настройках`;
+const reqBase = () => { const p = provider(), c = pcfg(), P = P_(p); return { provider: ['deepseek', 'openrouter', 'gigachat', 'ollama'].includes(p) ? p : 'openai', base: c.base || P.base || '', key: (c.key || '').trim(), scope: c.scope || '' }; };
 export async function aiModels() {
   const p = provider();
   const r = await fetch('/api/ai/models', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(reqBase()) });
@@ -94,6 +134,7 @@ export async function aiModels() {
   let list = (j.data || j.models || []).map(m => m.id || m.name).filter(Boolean);
   if (p === 'openrouter') list = ['openrouter/free', ...list.filter(id => id.endsWith(':free')).sort()];
   if (p === 'gigachat') list = list.filter(id => !/embed/i.test(id));
+  list = list.filter(id => !/embed|whisper|tts|dall-e|moderation|rerank|transcri|audio|image-|imagen|guard/i.test(id));
   return list;
 }
 
@@ -101,7 +142,7 @@ export async function aiModels() {
 export async function aiStream(messages, onDelta, { signal, temperature = 0.7 } = {}) {
   const s = cfg();
   if (!aiReady()) throw new Error(notReadyText());
-  const p = provider(), P = PROVIDERS[p];
+  const p = provider(), P = P_(p);
   const body = { model: pcfg().model || P.model, messages, stream: true, temperature };
   if (p === 'deepseek' && !s.aiThinking) body.thinking = { type: 'disabled' };
   if (p === 'gigachat') body.temperature = Math.max(0.01, temperature);
