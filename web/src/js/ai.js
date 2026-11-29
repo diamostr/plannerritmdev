@@ -440,13 +440,19 @@ export async function summarizeDay(k, force) {
     const cur = S.journalDoc(k);
     cur.ai = { text: text.replace(/```ritm-actions[\s\S]*?```/g, '').trim(), at: Date.now() };
     S.put('journal', cur, true);
-  } catch (e) { toast('ИИ: ' + e.message); }
+  } catch (e) {
+    failedAt.set(k, Date.now());
+    const net = S.isOffline() || /load failed|failed to fetch|networkerror/i.test(e.message);
+    if (force || !net) toast(net ? 'ИИ недоступен: нет связи с «Ритмом». Записи сохраняются на устройстве' : 'ИИ: ' + e.message);
+  }
   generating.delete(k); S.emit();
 }
+const failedAt = new Map(); // day -> time of the last failed automatic summary (no retry loop)
 // automatic: a filled past day without summary (or today after 20:00)
 export function maybeAutoSummary(k) {
   const s = cfg();
-  if (!aiReady() || s.aiAutoSummary === false) return;
+  if (!aiReady() || s.aiAutoSummary === false || S.isOffline()) return;
+  if (Date.now() - (failedAt.get(k) || 0) < 15 * 60000) return;
   const j = S.get('journal', k);
   if (!j || j.ai?.text || !dayHasContent(k)) return;
   if (k < today() || (k === today() && new Date().getHours() >= 20)) summarizeDay(k);

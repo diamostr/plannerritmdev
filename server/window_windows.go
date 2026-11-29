@@ -540,7 +540,8 @@ func nativeWindow(url, dir string) bool {
 		return false
 	}
 	pw.Close()
-	go func() { _ = cmd.Wait() }()
+	windowOpened()
+	go func() { _ = cmd.Wait(); windowClosed() }()
 	ok := make(chan bool, 1)
 	go func() {
 		buf := make([]byte, 3)

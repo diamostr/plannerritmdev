@@ -105,7 +105,7 @@ function topbar(r) {
   const unread = notifications().filter(n => !n.read).length;
   const titles = { tasks: 'Задачи', habits: ui.habitsTitle || 'Привычки и цели' };
   return `<header class="@container h-16 shrink-0 flex items-center justify-between gap-3 px-6 border-b border-line bg-surface/80 backdrop-blur sticky top-0 z-20">
-    <div class="flex items-baseline gap-4 min-w-0"><h1 class="text-h1 truncate">${titles[r] || ROUTES[r].name}</h1><span class="text-sm2 text-muted whitespace-nowrap hidden @3xl:inline">${fmtLong(today())}</span>${S.isOffline() ? `<span class="pill t-peach">${ic('cloud_off', 'text-[14px]')}нет связи с сервером</span>` : ''}</div>
+    <div class="flex items-baseline gap-4 min-w-0"><h1 class="text-h1 truncate">${titles[r] || ROUTES[r].name}</h1><span class="text-sm2 text-muted whitespace-nowrap hidden @3xl:inline">${fmtLong(today())}</span>${S.isOffline() ? `<span class="pill t-peach" title="Изменения сохраняются на этом устройстве и запишутся в базу, когда связь вернётся. Если не возвращается — закройте и откройте «Ритм»">${ic('cloud_off', 'text-[14px]')}нет связи — изменения сохраняются на устройстве</span>` : ''}</div>
     <div class="flex items-center gap-2">
       ${timer.T.running && r !== 'focus' ? `<a data-go="focus" class="pill t-sage !py-1.5 !px-3 font-mono">${ic('timer', 'text-[16px]')}<span data-timer>${timer.fmt(timer.left())}</span></a>` : ''}
       <button class="btn-primary !h-10 !px-4 @3xl:!px-5" data-act="create-menu">${ic('add', 'text-[20px]')}<span class="hidden @3xl:inline">Создать</span></button>
@@ -321,11 +321,15 @@ function checkReminders() {
   await S.load();
   applyTheme();
   render();
+  if (S.recovered) setTimeout(() => toast(`Восстановлено несохранённых изменений: ${S.recovered}`, { ms: 6000 }), 800);
   setTimeout(() => checkUpdate(false, true), 2500); setInterval(() => checkUpdate(false), 6 * 3600000);
   setInterval(() => { checkReminders(); checkHabitReminders(); }, 30000); checkReminders(); setTimeout(checkHabitReminders, 5000);
   let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(render, 150); });
   // heartbeat keeps the local server alive while the window is open
-  setInterval(() => fetch('/api/ping').catch(() => { }), 20000);
+  const ping = () => fetch('/api/ping').catch(() => { });
+  setInterval(ping, 20000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); });
+  window.addEventListener('focus', ping);
   // refresh views that depend on the clock (current-time line, greeting)
   let lastDay = today();
   setInterval(() => {

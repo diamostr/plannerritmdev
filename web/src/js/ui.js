@@ -19,6 +19,9 @@ export function setUI(changes) { Object.assign(ui, changes); saveUI(); S.emit();
 // ---------- toast ----------
 export function toast(msg, opts = {}) {
   const box = document.getElementById('toasts');
+  // the same message already on screen: don't stack copies
+  if (!opts.undo && !opts.action && [...box.children].some(c => c.firstElementChild?.textContent === msg)) return;
+  while (box.children.length >= 4) box.firstElementChild.remove();
   const el = document.createElement('div');
   el.className = 'fade-in flex items-center gap-3 bg-ink text-surface rounded-full pl-4 pr-2 py-2 shadow-pop text-sm2';
   const btn = opts.undo ? { label: 'Отменить', fn: opts.undo } : opts.action;

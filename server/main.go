@@ -15,6 +15,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -22,7 +23,7 @@ import (
 var distFS embed.FS
 
 const port = 17321
-const appVersion = "1.7.1"
+const appVersion = "1.7.2"
 
 var quitCh = make(chan struct{}, 1)
 
@@ -45,6 +46,7 @@ type Store struct {
 	dir   string
 	data  map[string]map[string]json.RawMessage // collection -> id -> doc
 	dirty bool
+	snap  bool // written since the last automatic snapshot
 }
 
 func NewStore(dir string) (*Store, error) {
@@ -72,11 +74,14 @@ func NewStore(dir string) (*Store, error) {
 
 func (s *Store) latestBackup() string {
 	m, _ := filepath.Glob(filepath.Join(s.dir, "backups", "ritm-*.json"))
-	if len(m) == 0 {
-		return ""
+	a, _ := filepath.Glob(filepath.Join(s.dir, "backups", "auto-*.json"))
+	best, bestT := "", time.Time{}
+	for _, f := range append(m, a...) {
+		if st, err := os.Stat(f); err == nil && st.ModTime().After(bestT) {
+			best, bestT = f, st.ModTime()
+		}
 	}
-	sort.Strings(m)
-	return m[len(m)-1]
+	return best
 }
 
 // one backup per day, keep 30
@@ -103,8 +108,38 @@ func (s *Store) backup() {
 
 func (s *Store) loop() {
 	t := time.NewTicker(700 * time.Millisecond)
-	for range t.C {
-		s.Flush()
+	snapT := time.NewTicker(10 * time.Minute)
+	for {
+		select {
+		case <-t.C:
+			s.Flush()
+		case <-snapT.C:
+			s.snapshot()
+		}
+	}
+}
+
+// every 10 minutes, if anything changed: backups/auto-YYYY-MM-DD-HHMM.json, the newest 48 are kept
+func (s *Store) snapshot() {
+	s.mu.Lock()
+	need := s.snap
+	s.snap = false
+	s.mu.Unlock()
+	if !need {
+		return
+	}
+	b, err := os.ReadFile(s.path)
+	if err != nil || len(b) == 0 {
+		return
+	}
+	bdir := filepath.Join(s.dir, "backups")
+	_ = os.MkdirAll(bdir, 0o755)
+	_ = os.WriteFile(filepath.Join(bdir, "auto-"+time.Now().Format("2006-01-02-1504")+".json"), b, 0o644)
+	m, _ := filepath.Glob(filepath.Join(bdir, "auto-*.json"))
+	sort.Strings(m)
+	for len(m) > 48 {
+		_ = os.Remove(m[0])
+		m = m[1:]
 	}
 }
 
@@ -124,8 +159,14 @@ func (s *Store) Flush() {
 	tmp := s.path + ".tmp"
 	if err := os.WriteFile(tmp, b, 0o644); err != nil {
 		log.Println("write:", err)
+		s.mu.Lock()
+		s.dirty = true // try again on the next tick
+		s.mu.Unlock()
 		return
 	}
+	s.mu.Lock()
+	s.snap = true
+	s.mu.Unlock()
 	if err := os.Rename(tmp, s.path); err != nil {
 		// windows: rename over existing may fail if locked; fallback
 		_ = os.WriteFile(s.path, b, 0o644)
@@ -147,6 +188,19 @@ func validName(n string) bool {
 
 // ---------- server ----------
 
+// native windows started by this server: while one is open the server never shuts down by itself
+// (a hidden or sleeping window may stop sending heartbeats — that used to stop the server and lose unsaved changes)
+var winCount, winEver int32
+var lastWinClose time.Time
+
+func windowOpened() { atomic.AddInt32(&winCount, 1); atomic.StoreInt32(&winEver, 1) }
+func windowClosed() {
+	atomic.AddInt32(&winCount, -1)
+	beatMu.Lock()
+	lastWinClose = time.Now()
+	beatMu.Unlock()
+}
+
 var lastBeat = time.Now()
 var beatMu sync.Mutex
 
@@ -166,6 +220,15 @@ func (s *Store) handler() http.Handler {
 	mux.HandleFunc("/api/ping", func(w http.ResponseWriter, r *http.Request) {
 		beat()
 		writeJSON(w, map[string]any{"app": "ritm", "ok": true, "version": appVersion})
+	})
+	mux.HandleFunc("/api/show", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method", 405)
+			return
+		}
+		beat()
+		go openWindow(fmt.Sprintf("http://127.0.0.1:%d/", port), s.dir)
+		writeJSON(w, map[string]any{"ok": true})
 	})
 	mux.HandleFunc("/api/quit", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -391,6 +454,14 @@ func main() {
 	}
 	if err != nil {
 		if ours, _ := runningVersion(url); ours {
+			// let the running server open (and track) the window
+			c := http.Client{Timeout: 3 * time.Second}
+			if resp, e := c.Post(url+"api/show", "application/json", nil); e == nil {
+				resp.Body.Close()
+				if resp.StatusCode == 200 {
+					return
+				}
+			}
 			openWindow(url, dir)
 			return
 		}
@@ -426,8 +497,15 @@ func main() {
 		}
 		beatMu.Lock()
 		idle := time.Since(lastBeat)
+		if c := time.Since(lastWinClose); c < idle {
+			idle = c
+		}
 		beatMu.Unlock()
-		if !noBrowser && idle > 4*time.Minute {
+		limit := 30 * time.Minute // a browser window: heartbeats can be throttled, so be patient
+		if atomic.LoadInt32(&winEver) == 1 {
+			limit = 90 * time.Second // our own window was closed
+		}
+		if !noBrowser && atomic.LoadInt32(&winCount) == 0 && idle > limit {
 			store.Flush()
 			_ = srv.Close()
 			return

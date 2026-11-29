@@ -38,7 +38,6 @@ func (s *Store) fileHandlers(mux *http.ServeMux) {
 	})
 	mux.HandleFunc("/api/backups", func(w http.ResponseWriter, r *http.Request) {
 		m, _ := filepath.Glob(filepath.Join(s.dir, "backups", "*.json"))
-		sort.Sort(sort.Reverse(sort.StringSlice(m)))
 		out := []map[string]any{}
 		for _, f := range m {
 			st, err := os.Stat(f)
@@ -47,6 +46,7 @@ func (s *Store) fileHandlers(mux *http.ServeMux) {
 			}
 			out = append(out, map[string]any{"name": filepath.Base(f), "size": st.Size(), "time": st.ModTime().Unix()})
 		}
+		sort.SliceStable(out, func(i, j int) bool { return out[i]["time"].(int64) > out[j]["time"].(int64) }) // newest first
 		writeJSON(w, out)
 	})
 	mux.HandleFunc("/api/backups/restore", func(w http.ResponseWriter, r *http.Request) {

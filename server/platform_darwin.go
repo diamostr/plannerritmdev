@@ -115,8 +115,9 @@ func openWindow(url, dir string) {
 		}
 		cmd.Env = append(os.Environ(), "RITM_URL="+url, "RITM_ICON="+resource("ritm.icns"), "RITM_DARK="+dark)
 		if err := cmd.Start(); err == nil {
+			windowOpened()
 			done := make(chan error, 1)
-			go func() { done <- cmd.Wait() }()
+			go func() { err := cmd.Wait(); windowClosed(); done <- err }()
 			select {
 			case err := <-done:
 				if err == nil {

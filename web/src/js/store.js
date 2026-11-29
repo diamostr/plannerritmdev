@@ -16,8 +16,16 @@ export function emit() {
 
 const queue = new Map(); // key -> {method, body}
 let flushT = null;
+// unsent changes are also kept on the device: if the local server is gone (crash, sleep, idle shutdown),
+// nothing typed is lost — they are re-sent on the next start
+const PKEY = 'ritm-pending';
+const unsent = new Map();
+try { for (const [k, v] of JSON.parse(localStorage.getItem(PKEY) || '[]')) unsent.set(k, v); } catch (e) { }
+const saveUnsent = () => { try { localStorage.setItem(PKEY, JSON.stringify([...unsent.entries()])); } catch (e) { } };
 function schedule(key, method, body) {
-  queue.set(key, { method, body });
+  const item = { method, body };
+  queue.set(key, item);
+  unsent.set(key, item); saveUnsent();
   clearTimeout(flushT);
   flushT = setTimeout(flush, 250);
 }
@@ -28,9 +36,10 @@ async function flush() {
     try {
       const r = await fetch('/api/c/' + key, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
       if (!r.ok) throw new Error(r.status);
-      offline = false;
+      if (offline) { offline = false; emit(); }
+      const u = unsent.get(key); if (u && u.method === method && u.body === body) { unsent.delete(key); saveUnsent(); }
     } catch (e) {
-      offline = true;
+      if (!offline) { offline = true; emit(); }
       if (!queue.has(key)) queue.set(key, { method, body });
       clearTimeout(flushT);
       flushT = setTimeout(flush, 3000);
@@ -85,7 +94,9 @@ function defaultSettings() {
   };
 }
 
-export async function load() {
+export let recovered = 0;
+export async function load({ fresh = false } = {}) {
+  recovered = 0;
   try {
     const r = await fetch('/api/state');
     const j = await r.json();
@@ -94,6 +105,11 @@ export async function load() {
       db[c].clear();
       for (const o of (j.collections[c] || [])) db[c].set(o.id, o);
     }
+    if (fresh) { // data was replaced on purpose (restore / import / wipe): forget what the device remembered
+      unsent.clear(); queue.clear(); saveUnsent();
+      try { localStorage.removeItem('ritm-backup'); } catch (e) { }
+    } else recover();
+    offline = false;
   } catch (e) {
     offline = true;
     try {
@@ -181,6 +197,39 @@ function seed() {
 }
 
 // ---------- domain helpers (shared by all views) ----------
+// bring back changes that never reached the server: the unsent queue, then the device copy (ritm-backup)
+function recover() {
+  let latest = 0;
+  for (const c of COLLS) for (const o of db[c].values()) if ((o.updatedAt || 0) > latest) latest = o.updatedAt;
+  for (const [key, it] of [...unsent.entries()]) {
+    const [c, idEnc] = key.split('/'); const id = decodeURIComponent(idEnc || '');
+    if (!db[c] || !id) { unsent.delete(key); continue; }
+    const cur = db[c].get(id);
+    if (it.method === 'PUT' && it.body) {
+      if (!cur || (cur.updatedAt || 0) < (it.body.updatedAt || 0)) { db[c].set(id, it.body); queue.set(key, it); recovered++; } else unsent.delete(key);
+    } else if (it.method === 'DELETE') {
+      if (cur) { db[c].delete(id); queue.set(key, it); recovered++; } else unsent.delete(key);
+    }
+  }
+  try {
+    const b = JSON.parse(localStorage.getItem('ritm-backup') || '{}');
+    for (const c of COLLS) {
+      if (c === 'notifications') continue;
+      for (const o of (b[c] || [])) {
+        if (!o || !o.id || !o.updatedAt) continue;
+        const cur = db[c].get(o.id);
+        // newer than the server copy, or created after the server's last known change
+        if (cur ? o.updatedAt > (cur.updatedAt || 0) : o.updatedAt > latest) {
+          db[c].set(o.id, o); const key = `${c}/${encodeURIComponent(o.id)}`; const it = { method: 'PUT', body: o };
+          queue.set(key, it); unsent.set(key, it); recovered++;
+        }
+      }
+    }
+  } catch (e) { }
+  saveUnsent();
+  if (queue.size) { clearTimeout(flushT); flushT = setTimeout(flush, 300); }
+}
+
 export const projects = () => all('projects').sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 export const project = (id) => db.projects.get(id);
 export const projColor = (id) => (project(id) || {}).color || 'gray';
