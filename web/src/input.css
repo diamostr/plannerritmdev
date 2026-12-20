@@ -521,15 +521,16 @@ html:not(.aurora):not(.liquid) .dp-card{background:rgb(var(--card))}
 
 /* фигурки поз йоги: плоская иллюстрация */
 .yf{display:block;border-radius:18px;background:linear-gradient(170deg,hsl(var(--gh) 70% 82% / .30),hsl(var(--gh) 60% 70% / .12));border:1px solid rgb(var(--line))}
-.yf-card{width:230px;flex-shrink:0;align-self:center}
-.yf-wide{width:min(100%,380px);margin:8px 0 8px 36px}
+.yfw{margin:0}
+.yf-card{width:240px;flex-shrink:0;align-self:center}
+.yf-wide{width:min(100%,400px);margin:8px 0 8px 36px}
 .yf path{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .yf .yf-skin{fill:#F2B79B;stroke:none}
-.yf .yf-skin-s{stroke:#F2B79B}
+
 .yf .yf-hair{fill:#3a2a3d;stroke:none}
-.yf .yf-top{stroke:hsl(var(--gh) 70% 62%)}
+.yf .yf-top{fill:hsl(var(--gh) 70% 62%);stroke:hsl(var(--gh) 70% 62%);stroke-width:.6px}
 .yf .yf-top-f{fill:hsl(var(--gh) 70% 62%)}
-.yf .yf-pants{stroke:hsl(var(--gh) 50% 28%)}
+.yf .yf-pants{fill:hsl(var(--gh) 50% 28%);stroke:none}
 .yf .yf-pants-f{fill:hsl(var(--gh) 50% 28%)}
 .yf .yf-far{opacity:.82;filter:brightness(.86)}
 .yf .yf-face{stroke:#4a2f3f;fill:none}
@@ -538,3 +539,11 @@ html:not(.aurora):not(.liquid) .dp-card{background:rgb(var(--card))}
 .yf .yf-wall{fill:hsl(var(--gh) 30% 60%);opacity:.5}
 .yf .yf-ring{fill:none;stroke:hsl(var(--gh) 85% 70%);stroke-width:2}
 .liquid .yf .yf-mat{fill:hsl(var(--gh) 55% 72%)}
+
+.yfw .yf{width:100%}
+.yf-cap{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:12.5px;line-height:1.3;color:rgb(var(--ink))}
+.yf-step{flex-shrink:0;font-family:ui-monospace,monospace;font-size:11px;padding:1px 7px;border-radius:999px;background:hsl(var(--gh) 70% 62% / .25);color:rgb(var(--primary))}
+.yf-txt{flex:1;min-width:0}
+.yf-dots{display:flex;gap:4px;flex-shrink:0}
+.yf-dots i{width:6px;height:6px;border-radius:50%;background:rgb(var(--line))}
+.yf-dots i.on{background:rgb(var(--primary))}
