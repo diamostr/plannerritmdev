@@ -518,3 +518,16 @@ input[type=range]{accent-color:rgb(var(--primary))}
 :is(.liquid) .dp-card{background:rgba(255,255,255,.95)}
 html:not(.aurora):not(.liquid) .dp-card{background:rgb(var(--card))}
 .today-strip{position:relative;z-index:30}
+
+/* фигурки поз йоги */
+.yf{display:block;border-radius:16px;background:linear-gradient(160deg,hsl(var(--gh) 70% 60% / .16),hsl(var(--gh) 60% 50% / .05));border:1px solid rgb(var(--line))}
+.yf-card{width:210px;flex-shrink:0;align-self:center}
+.yf-wide{width:min(100%,360px);margin:8px 0 8px 36px}
+.yf-n{fill:hsl(var(--gh) 85% 62%);stroke:hsl(var(--gh) 85% 62%);stroke-linecap:round;stroke-linejoin:round}
+.yf-n path,.yf-f path{fill:none}
+.yf-f{stroke:hsl(var(--gh) 55% 45%);stroke-linecap:round;stroke-linejoin:round;fill:none;opacity:.85}
+.yf-mat{fill:hsl(var(--gh) 60% 50% / .28)}
+.yf-wall{stroke:rgb(var(--outline));stroke-width:3;opacity:.7}
+.yf-ring{fill:none;stroke:hsl(var(--gh) 85% 62%);stroke-width:2}
+.liquid .yf-n{fill:hsl(var(--gh) 80% 48%);stroke:hsl(var(--gh) 80% 48%)}
+.liquid .yf-f{stroke:hsl(var(--gh) 55% 62%)}

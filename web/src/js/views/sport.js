@@ -3,6 +3,7 @@ import { esc, today, addDays, weekStart, fmtShort, fmtDayWd, plural, clamp, ring
 import { act, ic, ui, setUI, modal, menu, confirmBox, toast } from '../ui.js';
 import { lineChart, bars } from '../viz.js';
 import * as D from '../sportdata.js';
+import { fig } from '../yogafig.js';
 
 // ---------------------------------------------------------------- данные
 const plans = () => S.all('sportplans').sort((a, b) => (a.order || 0) - (b.order || 0));
@@ -128,7 +129,7 @@ function exCard(e, rank, top) {
       <div class="text-label text-muted">${esc(e.m)}</div>
       <div class="text-sm2">${esc(e.d)}</div>
       <div class="flex gap-2 pt-1"><button class="btn-ghost !h-8" data-act="sp-add-ex" data-ex="${e.id}">${ic('add', 'text-[16px]')}В мой план</button></div>
-    </div></div>`;
+    </div>${fig(e.id, 'yf-card')}</div>`;
 }
 
 // ---------- программы
@@ -148,7 +149,7 @@ function progModal(id) {
     <div class="flex items-start justify-between gap-3"><div><div class="text-label text-muted">${D.placeOf(p.kind).n} · ${esc(p.level)} · ${esc(p.freq)} · ${p.min} мин</div><div class="text-h1">${esc(p.n)}</div></div><button class="icon-btn" data-x="no">${ic('close')}</button></div>
     <div class="text-sm2 text-muted">${esc(p.desc)}</div>
     ${p.days.map((d, i) => `<div class="rounded-2xl border border-line p-4"><div class="flex items-center justify-between mb-2"><div class="text-title">${esc(d.name)}</div><button class="btn-ghost !h-8" data-act="sp-start-prog" data-id="${p.id}" data-day="${i}">${ic('play_arrow', 'text-[18px]', true)}Начать</button></div>
-      ${d.items.map((it, n) => { const e = exOf(it.ex); return `<details class="py-1.5 border-b border-line/60 last:border-0"><summary class="flex items-center gap-3 cursor-pointer list-none"><span class="w-6 h-6 rounded-lg bg-subtle text-muted flex items-center justify-center text-[11px] font-mono">${n + 1}</span><span class="flex-1">${esc(e.n)}</span><span class="text-muted font-mono text-[12px]">${esc(it.scheme)}</span>${ic('expand_more', 'text-[18px] text-muted')}</summary><div class="text-label text-muted pl-9 pt-1.5">${esc(e.m)}</div><div class="text-sm2 pl-9 pt-1">${esc(e.d)}</div></details>`; }).join('')}</div>`).join('')}
+      ${d.items.map((it, n) => { const e = exOf(it.ex); return `<details class="py-1.5 border-b border-line/60 last:border-0"><summary class="flex items-center gap-3 cursor-pointer list-none"><span class="w-6 h-6 rounded-lg bg-subtle text-muted flex items-center justify-center text-[11px] font-mono">${n + 1}</span><span class="flex-1">${esc(e.n)}</span><span class="text-muted font-mono text-[12px]">${esc(it.scheme)}</span>${ic('expand_more', 'text-[18px] text-muted')}</summary><div class="text-label text-muted pl-9 pt-1.5">${esc(e.m)}</div>${fig(it.ex, 'yf-wide')}<div class="text-sm2 pl-9 pt-1">${esc(e.d)}</div></details>`; }).join('')}</div>`).join('')}
     <div class="text-label text-muted">${D.LEVEL_NOTE}</div>
     <div class="flex justify-end gap-2"><button class="btn-ghost" data-x="no">Закрыть</button><button class="btn-primary" data-x="take">${ic('bookmark_add', 'text-[18px]')}Взять в мои планы</button></div></div>`, {
     width: 640, bind: (b, close) => {
@@ -277,7 +278,7 @@ function startWorkout(plan, dayIdx) {
       <div class="flex items-center gap-2"><span class="pill t-lavender font-mono" data-elapsed>0:00</span><span class="pill t-sage font-mono hidden" data-rest></span></div></div>
     ${items.map((it, i) => { const e = exOf(it.ex) || { n: it.ex, m: '', d: '' }; return `<div class="rounded-2xl border border-line p-4">
       <div class="flex items-start justify-between gap-2"><div><div class="text-title">${i + 1}. ${esc(e.n)}</div><div class="text-label text-muted">${esc(e.m)} · ${esc(it.scheme)}</div></div></div>
-      <details class="mt-1"><summary class="text-label text-primary cursor-pointer">Как делать</summary><div class="text-sm2 pt-1">${esc(e.d)}</div></details>
+      ${fig(it.ex, 'yf-wide')}<details class="mt-1"><summary class="text-label text-primary cursor-pointer">Как делать</summary><div class="text-sm2 pt-1">${esc(e.d)}</div></details>
       ${it.prev.length && it.u !== 'time' ? `<div class="text-label text-muted mt-1">Прошлый раз: ${it.prev.map(s => it.u === 'band' ? `${D.BANDS[(s.w || 1) - 1]} × ${s.r || '—'}` : `${s.w != null ? fmtN(s.w) + '×' : ''}${s.r || '—'}`).join(', ')}</div>` : ''}
       <div class="mt-2">${it.sets.map((s, j) => row(it, i, s, j)).join('')}</div></div>`; }).join('')}
     <label><span class="lbl">Заметка</span><textarea class="inp" rows="2" data-note placeholder="Как прошло?"></textarea></label>
