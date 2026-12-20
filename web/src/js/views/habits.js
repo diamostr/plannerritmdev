@@ -4,6 +4,7 @@ import { act, ic, ui, setUI, modal, menu, confirmBox, toast, navigate } from '..
 import { goalCard } from './goals.js';
 import { remindLabel, missedDays, previewReminder, nextReminder } from '../reminders.js';
 import { face, missMood, missText } from '../mascot.js';
+import { waterCard, mountViz, waterHabit } from '../viz.js';
 
 const ICONS = ['water_drop', 'self_improvement', 'menu_book', 'fitness_center', 'edit_note', 'bedtime', 'directions_walk', 'nutrition', 'spa', 'phone_disabled', 'psychology', 'translate', 'music_note', 'brush', 'savings', 'favorite', 'wb_sunny', 'local_cafe'];
 
@@ -50,6 +51,7 @@ export default {
     const goals = S.all('goals').filter(g => !g.archived).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
     return `<div class="p-6 max-w-[1500px] mx-auto flex flex-col @6xl:flex-row gap-6 fade-in">
       <div class="flex-1 min-w-0 flex flex-col gap-6">
+        ${waterHabit() ? waterCard(today(), { big: true }) : ''}
         <div class="grid grid-cols-2 @4xl:grid-cols-4 gap-4">
           ${[['Серия', `🔥 ${streakAll} ${plural(streakAll, 'день', 'дня', 'дней')}`, 'дней подряд хоть с одной привычкой'], ['За неделю', `${possible ? Math.round(doneW / possible * 100) : 0}%`, `${doneW} из ${possible} отметок`], ['Лучшая серия', `${best} ${plural(best, 'день', 'дня', 'дней')}`, 'по одной привычке'], ['Привычек', `${hs.length}`, 'активных']].map(([a, b, c], i) => `<div class="card p-5"><div class="text-label text-muted mb-1">${a}</div><div class="text-h1 ${i === 1 ? 'text-primary font-mono' : ''}">${b}</div><div class="text-[11px] text-muted mt-1">${c}</div></div>`).join('')}
         </div>
@@ -84,6 +86,7 @@ export default {
     </div>`;
   },
   mount(root) {
+    mountViz(root);
     root.querySelectorAll('[data-act=habit-cell]').forEach(b => b.addEventListener('contextmenu', e => {
       e.preventDefault();
       const h = S.get('habits', b.dataset.id), k = b.dataset.d;

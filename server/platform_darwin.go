@@ -110,7 +110,7 @@ func openWindow(url, dir string) {
 	if os.WriteFile(script, []byte(windowScript), 0o644) == nil {
 		cmd := exec.Command("/usr/bin/osascript", "-l", "JavaScript", script)
 		dark := "0"
-		if b, err := os.ReadFile(filepath.Join(dir, "theme")); err == nil && strings.TrimSpace(string(b)) == "dark" {
+		if b, err := os.ReadFile(filepath.Join(dir, "theme")); err == nil && isDarkTheme(strings.TrimSpace(string(b))) {
 			dark = "1"
 		}
 		cmd.Env = append(os.Environ(), "RITM_URL="+url, "RITM_ICON="+resource("ritm.icns"), "RITM_DARK="+dark)

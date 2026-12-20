@@ -1,7 +1,7 @@
 import { uid, today, addDays, weekStart, toHM, parseD } from './util.js';
 
 // collections kept in memory; every change is sent to the local server
-const COLLS = ['projects', 'tasks', 'events', 'habits', 'goals', 'journal', 'focus', 'mindmaps', 'reviews', 'days', 'settings', 'notifications', 'practices'];
+const COLLS = ['projects', 'tasks', 'events', 'habits', 'goals', 'journal', 'focus', 'mindmaps', 'reviews', 'days', 'settings', 'notifications', 'practices', 'sportplans', 'sportlog', 'bodylog'];
 export const db = Object.fromEntries(COLLS.map(c => [c, new Map()]));
 export let dataDir = '';
 let offline = false;
@@ -83,7 +83,7 @@ export function exportAll() {
 export const settings = () => db.settings.get('main') || put('settings', defaultSettings(), true);
 function defaultSettings() {
   return {
-    id: 'main', name: 'Арина', city: 'Москва', theme: 'light',
+    id: 'main', name: 'Арина', city: 'Москва', theme: 'aurora', glassV1: true,
     focusMin: 25, shortMin: 5, longMin: 15, dayStart: 7, dayEnd: 22,
     columns: [
       { id: 'idea', name: 'Идеи', color: 'lavender' },
@@ -95,6 +95,7 @@ function defaultSettings() {
 }
 
 export let recovered = 0;
+export let glassNew = false;
 export async function load({ fresh = false } = {}) {
   recovered = 0;
   try {
@@ -126,6 +127,8 @@ export async function load({ fresh = false } = {}) {
     put('habits', h, true);
   }
   const s = settings();
+  // v1.8: новый стеклянный дизайн по умолчанию (один раз; свои темы Ника/Бирюза/Old Money не трогаем)
+  if (!s.glassV1) { s.glassV1 = true; if (!s.theme || s.theme === 'light' || s.theme === 'dark') { s.theme = 'aurora'; glassNew = true; } put('settings', s, true); }
   if (!s.columns) { s.columns = defaultSettings().columns; put('settings', s, true); }
 }
 

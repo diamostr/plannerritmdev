@@ -81,7 +81,7 @@ function panelHtml() {
     </div>
     <div class="p-4 border-b border-line">
       <div class="flex items-center justify-between mb-2"><div class="text-label text-muted">Тема</div><div class="text-label text-ink">${esc(themeOf(s.theme).name)}</div></div>
-      <div class="grid grid-cols-5 gap-1">${THEMES.map(t => themeSwatch(t, (s.theme || 'light') === t.id, true)).join('')}</div>
+      <div class="grid grid-cols-7 gap-1">${THEMES.map(t => themeSwatch(t, (s.theme || 'light') === t.id, true)).join('')}</div>
     </div>
     <div class="p-2">
       <a data-go="settings" class="menu-item" data-pop-close>${ic('tune', 'text-[18px] text-muted')}<span class="flex-1">Все настройки</span>${ic('chevron_right', 'text-[18px] text-muted')}</a>

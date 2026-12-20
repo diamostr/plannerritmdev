@@ -408,7 +408,7 @@ func runNativeWindow(url, dir string) int {
 	if lf, err := os.OpenFile(filepath.Join(dir, "window.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644); err == nil {
 		log.SetOutput(lf)
 	}
-	if b, err := os.ReadFile(filepath.Join(dir, "theme")); err == nil && strings.TrimSpace(string(b)) == "dark" {
+	if b, err := os.ReadFile(filepath.Join(dir, "theme")); err == nil && isDarkTheme(strings.TrimSpace(string(b))) {
 		wvDark = true
 	}
 	dll := findWebView2()

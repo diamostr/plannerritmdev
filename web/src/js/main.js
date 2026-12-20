@@ -19,6 +19,7 @@ import focus from './views/focus.js';
 import practices from './views/practices.js';
 import review from './views/review.js';
 import settingsView from './views/settings.js';
+import sportView from './views/sport.js';
 
 const ROUTES = {
   today: { v: today_, name: 'Сегодня', icon: 'wb_sunny' },
@@ -29,6 +30,7 @@ const ROUTES = {
   goals: { v: goalsView, name: 'Цели', icon: 'flag' },
   journal: { v: journal, name: 'Дневник', icon: 'book_2' },
   practices: { v: practices, name: 'Практики', icon: 'self_improvement' },
+  sport: { v: sportView, name: 'Спорт', icon: 'fitness_center' },
   focus: { v: focus, name: 'Фокус', icon: 'timer', hidden: true },
   review: { v: review, name: 'Обзор недели', icon: 'insights' },
   settings: { v: settingsView, name: 'Настройки', icon: 'settings', hidden: true },
@@ -39,16 +41,18 @@ const route = () => { const r = (location.hash.replace(/^#\/?/, '') || 'today').
 function applyTheme() {
   const t = S.settings().theme || 'light';
   THEMES.forEach(x => { if (x.id !== 'light') document.documentElement.classList.toggle(x.id, t === x.id); });
+  if (t === 'aurora') document.documentElement.classList.add('dark');
   try { localStorage.setItem('ritm-theme', t); } catch (e) { }
 }
 function logoGlyph(t) {
+  if (t === 'aurora' || t === 'liquid') return ic('auto_awesome', 'text-[20px]', true);
   if (t === 'tiffany') return ic('diamond', 'text-[20px]');
   if (t === 'oldmoney') return '<span class="font-serif-om text-[19px] leading-none">Р</span>';
   return ic('eco', 'text-[20px]', true);
 }
 function logo(t, size) {
   if (t === 'kawaii') return `<span class="logo-bunny">${bunny('happy', size)}</span>`;
-  return `<span class="logo-mark w-8 h-8 rounded bg-primary-c text-on-primary-c inline-flex items-center justify-center">${t === 'tiffany' ? ic('diamond', 'text-[18px]') : t === 'oldmoney' ? '<span class="font-serif-om text-[18px] leading-none">Р</span>' : ic('eco', 'text-[18px]', true)}</span>`;
+  return `<span class="logo-mark w-8 h-8 rounded bg-primary-c text-on-primary-c inline-flex items-center justify-center">${t === 'aurora' || t === 'liquid' ? ic('auto_awesome', 'text-[18px]', true) : t === 'tiffany' ? ic('diamond', 'text-[18px]') : t === 'oldmoney' ? '<span class="font-serif-om text-[18px] leading-none">Р</span>' : ic('eco', 'text-[18px]', true)}</span>`;
 }
 const KAWAII_LINES = ['Мяу! Ты молодец ♡', 'Мур… не забывай отдыхать', 'Выпей водички, мяу 💧', 'Маленький шаг — тоже шаг 🐾', 'Я в тебя верю, мур!', 'Улыбнись ♡', 'Потянись, как котик 🐾'];
 act('theme', (el) => { const s = S.settings(); s.theme = el.dataset.v; S.put('settings', s); applyTheme(); refreshProfile(); });
@@ -182,7 +186,7 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.code === 'KeyJ') { e.preventDefault(); actions['ai-open'](); return; }
   if (typing || hasModal()) return;
   if (e.key === 'n' || e.key === 'т') { e.preventDefault(); taskModal(); }
-  const map = { '1': 'today', '2': 'calendar', '3': 'tasks', '4': 'mindmap', '5': 'habits', '6': 'goals', '7': 'journal', '8': 'practices', '9': 'review' };
+  const map = { '1': 'today', '2': 'calendar', '3': 'tasks', '4': 'mindmap', '5': 'habits', '6': 'goals', '7': 'journal', '8': 'practices', '9': 'review', '0': 'sport' };
   if (e.altKey && map[e.key]) { e.preventDefault(); navigate(map[e.key]); }
   if (e.code === 'Space' && route() === 'focus') { e.preventDefault(); timer.toggle(); }
 });
@@ -204,6 +208,7 @@ act('create-menu', (el) => menu(el, [
   { icon: 'event', label: 'Событие', onClick: () => eventModal() },
   { icon: 'autorenew', label: 'Привычка', onClick: () => { navigate('habits'); setTimeout(() => actions['habit-new'] && actions['habit-new'](), 50); } },
   { icon: 'flag', label: 'Цель', onClick: () => { navigate('goals'); setTimeout(() => actions['goal-new'] && actions['goal-new'](), 50); } },
+  { icon: 'fitness_center', label: 'Тренировка', onClick: () => { navigate('sport'); setTimeout(() => actions['sp-quick'] && actions['sp-quick'](), 50); } },
   { icon: 'book_2', label: 'Запись в дневнике', onClick: () => { setUI({ journalDate: today() }); navigate('journal'); } },
   { icon: 'account_tree', label: 'Майндмап', onClick: () => { navigate('mindmap'); setTimeout(() => actions['mm-new'] && actions['mm-new'](), 50); } },
   { icon: 'folder', label: 'Проект', onClick: () => projectModal() },
@@ -321,6 +326,7 @@ function checkReminders() {
   await S.load();
   applyTheme();
   render();
+  if (S.glassNew) setTimeout(() => toast('Новый дизайн «Аврора» ✨ Сменить тему можно в профиле (кнопка справа вверху)', { ms: 7000 }), 1500);
   if (S.recovered) setTimeout(() => toast(`Восстановлено несохранённых изменений: ${S.recovered}`, { ms: 6000 }), 800);
   setTimeout(() => checkUpdate(false, true), 2500); setInterval(() => checkUpdate(false), 6 * 3600000);
   setInterval(() => { checkReminders(); checkHabitReminders(); }, 30000); checkReminders(); setTimeout(checkHabitReminders, 5000);

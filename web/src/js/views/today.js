@@ -5,6 +5,7 @@ import * as timer from '../timer.js';
 import { weatherMini, locationModal, loadWeather } from '../weather.js';
 import { missedDays } from '../reminders.js';
 import { face, missMood, missText, moodFace, isKawaii, bunny } from '../mascot.js';
+import { waterCard, mountViz, isWater } from '../viz.js';
 
 let miniMonth = null;
 
@@ -87,7 +88,7 @@ function focusCard() {
 }
 
 function habitsCard(k) {
-  const hs = S.habits();
+  const hs = S.habits().filter(h => !isWater(h));
   const doneN = hs.filter(h => S.habitDone(h, k)).length;
   return `<div class="card p-6">
     <div class="flex items-center justify-between mb-4"><h3 class="h-title">Привычки дня</h3><a data-go="habits" class="text-label text-muted hover:text-ink">${doneN} из ${hs.length}</a></div>
@@ -156,12 +157,14 @@ export default {
       <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-4">${scheduleCard(k)}</div>
       <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-5">${tasksCard(k)}</div>
       <div class="col-span-12 @4xl:col-span-3 flex flex-col gap-5">${top3Card(k)}${timer.active() ? focusCard() : ''}${weekFocusCard()}</div>
-      <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-5">${habitsCard(k)}</div>
-      <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-4">${gratitudeCard(k)}</div>
-      <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-3">${miniCal(k)}</div>
+      <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-4">${habitsCard(k)}</div>
+      <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-3">${waterCard(k)}</div>
+      <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-3">${gratitudeCard(k)}</div>
+      <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-2">${miniCal(k)}</div>
     </div>`;
   },
   mount(root) {
+    mountViz(root);
     const f = root.querySelector('[data-today-add]');
     if (f) f.onsubmit = (e) => {
       e.preventDefault();

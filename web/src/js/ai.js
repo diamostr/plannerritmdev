@@ -3,6 +3,7 @@ import * as S from './store.js';
 import { esc, uid, today, addDays, weekStart, fmtDay, fmtShort, fmtDayWd, moodEmoji, toHM, toMin, weekDays } from './util.js';
 import { act, ic, ui, setUI, toast, navigate, goSettings } from './ui.js';
 import { practicesContext, practicesBrief } from './views/practices.js';
+import { sportContext } from './views/sport.js';
 
 export const DEFAULT_PROMPT = `Ты — тёплый и внимательный ассистент в личном планере «Ритм». Сочетаешь подход психолога (КПТ, бережное отношение к себе, профилактика выгорания) и коуча (ясные цели, маленькие шаги, приоритизация).
 Правила:
@@ -280,6 +281,7 @@ function pageContext() {
     }
     case 'journal': return ['Открыт «Дневник».', dayText(ui.journalDate || t), '\nКонтекст последних 14 дней:', periodText(14), practicesBrief() ? '\nПоследние записи в «Практиках»:\n' + practicesBrief() : ''].join('\n');
     case 'practices': return practicesContext();
+    case 'sport': return sportContext();
     case 'focus': return ['Открыт «Фокус» (помодоро).', `Сегодня в фокусе: ${S.focusMinutes(t, t)} мин.`, 'Задачи на сегодня:', ...S.tasksForDay(t).map(taskLine)].join('\n');
     case 'review': return ['Открыт «Обзор недели».', periodText(7), practicesBrief() ? '\nПоследние записи в «Практиках»:\n' + practicesBrief() : ''].join('\n');
     default: return 'Открыт экран настроек.';

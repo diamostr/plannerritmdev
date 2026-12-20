@@ -330,3 +330,175 @@ input[type=range]{accent-color:rgb(var(--primary))}
 /* trash zone while dragging a task */
 .trash-zone{transition:transform .15s ease, background-color .15s ease}
 .trash-zone.on{transform:scale(1.15);background:#BA1A1A;color:#fff;border-style:solid}
+
+/* =====================================================================
+   v1.8 — «Аврора» (тёмное стекло) и «Жидкое стекло» (светлое)
+   Общие приёмы: полупрозрачные панели + backdrop-filter, мягкие градиенты,
+   светящиеся акценты, объёмные кнопки и карточки.
+   ===================================================================== */
+.aurora{
+  --surface:11 8 26; --card:34 26 68; --sidebar:18 13 42; --subtle:52 41 96;
+  --ink:240 236 255; --muted:170 160 210; --outline:118 106 170; --line:68 56 118;
+  --primary:176 132 255; --on-primary:255 255 255; --primary-c:60 42 128; --on-primary-c:226 214 255;
+  color-scheme: dark;
+}
+.liquid{
+  --surface:234 240 255; --card:255 255 255; --sidebar:244 247 255; --subtle:238 242 255;
+  --ink:27 30 66; --muted:92 100 142; --outline:158 168 214; --line:212 220 246;
+  --primary:84 80 236; --on-primary:255 255 255; --primary-c:224 228 255; --on-primary-c:34 36 124;
+  color-scheme: light;
+}
+.aurora body{
+  background-color:#0B081A;
+  background-image:
+    radial-gradient(900px 620px at 8% -6%, rgba(139,92,246,.50), transparent 62%),
+    radial-gradient(800px 560px at 98% 6%, rgba(34,211,238,.24), transparent 62%),
+    radial-gradient(900px 700px at 72% 108%, rgba(244,114,182,.30), transparent 62%);
+  background-attachment:fixed;
+}
+.liquid body{
+  background-color:#EAF0FF;
+  background-image:
+    radial-gradient(820px 600px at 6% -4%, rgba(125,211,252,.60), transparent 62%),
+    radial-gradient(760px 520px at 98% 10%, rgba(196,181,253,.62), transparent 62%),
+    radial-gradient(860px 620px at 62% 108%, rgba(251,207,232,.62), transparent 62%);
+  background-attachment:fixed;
+}
+/* медленно плавающие «шары» света за стеклом */
+.aurora body::before,.aurora body::after,.liquid body::before,.liquid body::after{content:"";position:fixed;z-index:-1;border-radius:50%;filter:blur(70px);pointer-events:none;will-change:transform}
+.aurora body::before{width:420px;height:420px;left:22%;top:18%;background:rgba(139,92,246,.30);animation:orb1 38s ease-in-out infinite alternate}
+.aurora body::after{width:380px;height:380px;right:8%;bottom:6%;background:rgba(34,211,238,.20);animation:orb2 46s ease-in-out infinite alternate}
+.liquid body::before{width:420px;height:420px;left:30%;top:12%;background:rgba(125,160,255,.35);animation:orb1 38s ease-in-out infinite alternate}
+.liquid body::after{width:360px;height:360px;right:10%;bottom:8%;background:rgba(244,150,210,.30);animation:orb2 46s ease-in-out infinite alternate}
+@keyframes orb1{to{transform:translate(160px,120px) scale(1.2)}}
+@keyframes orb2{to{transform:translate(-180px,-100px) scale(1.15)}}
+
+:is(.aurora,.liquid) .card{
+  border-radius:22px;-webkit-backdrop-filter:blur(22px) saturate(160%);backdrop-filter:blur(22px) saturate(160%);
+}
+.aurora .card{
+  background:linear-gradient(145deg,rgba(255,255,255,.10),rgba(255,255,255,.035));
+  border:1px solid rgba(255,255,255,.13);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),inset 0 -1px 0 rgba(255,255,255,.03),0 22px 44px -26px rgba(0,0,0,.75);
+}
+.liquid .card{
+  background:linear-gradient(145deg,rgba(255,255,255,.78),rgba(255,255,255,.46));
+  border:1px solid rgba(255,255,255,.85);
+  box-shadow:inset 0 1px 0 #fff,0 1px 2px rgba(60,70,160,.06),0 22px 44px -26px rgba(60,70,170,.45);
+}
+:is(.aurora,.liquid) aside{-webkit-backdrop-filter:blur(30px) saturate(150%);backdrop-filter:blur(30px) saturate(150%)}
+.aurora aside{background:rgba(16,11,38,.55)!important;border-right:1px solid rgba(255,255,255,.08)!important}
+.liquid aside{background:rgba(255,255,255,.50)!important;border-right:1px solid rgba(255,255,255,.8)!important}
+.aurora header.sticky{background:rgba(11,8,26,.40)!important;border-bottom:1px solid rgba(255,255,255,.08)}
+.liquid header.sticky{background:rgba(255,255,255,.40)!important;border-bottom:1px solid rgba(255,255,255,.8)}
+:is(.aurora,.liquid) header.sticky{-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+.aurora header.sticky h1{background:linear-gradient(90deg,#fff,#C9B6FF 70%,#7DE3F5);-webkit-background-clip:text;background-clip:text;color:transparent}
+.liquid header.sticky h1{background:linear-gradient(90deg,#1B1E42,#5450EC);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+/* кнопки: объёмные, со свечением */
+.aurora .btn-primary,.liquid .btn-primary{
+  background:linear-gradient(135deg,#8B5CF6 0%,#C25BE0 55%,#EC4899 100%);color:#fff;border:1px solid rgba(255,255,255,.28);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -2px 6px rgba(80,20,120,.35),0 10px 26px -10px rgba(168,85,247,.85);
+  transition:transform .12s,box-shadow .12s,filter .12s;
+}
+.liquid .btn-primary{background:linear-gradient(135deg,#5450EC 0%,#3E8BF5 60%,#22B8E6 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 -2px 6px rgba(20,40,150,.3),0 10px 26px -10px rgba(70,90,240,.8)}
+:is(.aurora,.liquid) .btn-primary:hover{filter:brightness(1.1) saturate(1.1);transform:translateY(-1px)}
+:is(.aurora,.liquid) .btn-primary:active{transform:translateY(1px);filter:brightness(.97)}
+.aurora .btn-ghost{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+.aurora .btn-ghost:hover{background:rgba(255,255,255,.12)}
+.liquid .btn-ghost{background:rgba(255,255,255,.65);border-color:rgba(255,255,255,.9);box-shadow:inset 0 1px 0 #fff,0 2px 8px -4px rgba(60,70,170,.3)}
+.aurora .btn-text:hover,.aurora .icon-btn:hover{background:rgba(255,255,255,.10)}
+.liquid .btn-text:hover,.liquid .icon-btn:hover{background:rgba(255,255,255,.7)}
+.aurora .btn-danger:hover{background:rgba(229,72,77,.18)}
+.aurora .inp{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:14px;color:rgb(var(--ink))}
+.liquid .inp{background:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.95);border-radius:14px;box-shadow:inset 0 1px 3px rgba(60,70,170,.10)}
+:is(.aurora,.liquid) .inp:focus{border-color:rgb(var(--primary));box-shadow:0 0 0 4px rgb(var(--primary)/.18)}
+.aurora select.inp option{background:#1B1440;color:#F0ECFF}
+:is(.aurora,.liquid) .pill{border-radius:999px}
+.aurora .seg{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.12);border-radius:999px}
+.liquid .seg{background:rgba(255,255,255,.55);border-color:rgba(255,255,255,.9);border-radius:999px}
+:is(.aurora,.liquid) .seg>button{border-radius:999px}
+.aurora .seg>button.on{background:linear-gradient(135deg,#8B5CF6,#C25BE0);color:#fff;box-shadow:0 6px 16px -6px rgba(168,85,247,.9)}
+.liquid .seg>button.on{background:linear-gradient(135deg,#5450EC,#3E8BF5);color:#fff;box-shadow:0 6px 16px -6px rgba(70,90,240,.8)}
+
+/* меню слева: «стеклянная таблетка» */
+:is(.aurora,.liquid) .nav-item{border-radius:14px;border:1px solid transparent}
+:is(.aurora,.liquid) .nav-item:hover{background:rgba(255,255,255,.08)}
+.liquid .nav-item:hover{background:rgba(255,255,255,.6)}
+.aurora .nav-item.on{background:linear-gradient(90deg,rgba(139,92,246,.40),rgba(34,211,238,.12));border-color:rgba(255,255,255,.20);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 8px 22px -12px rgba(139,92,246,.9)}
+.aurora .nav-item.on .ms{color:#D9C8FF;filter:drop-shadow(0 0 6px rgba(176,132,255,.9))}
+.liquid .nav-item.on{background:linear-gradient(90deg,rgba(255,255,255,.95),rgba(255,255,255,.6));border-color:#fff;color:rgb(var(--on-primary-c));box-shadow:0 8px 22px -12px rgba(70,90,240,.6)}
+.liquid .nav-item.on .ms{color:#5450EC}
+
+/* чекбоксы, прогресс, кольца */
+.aurora .chk{border-color:rgba(255,255,255,.35)}
+:is(.aurora,.liquid) .chk.on{background:linear-gradient(135deg,#34D399,#22D3EE);border-color:transparent;color:#052b2e;box-shadow:0 0 14px rgba(52,211,153,.55)}
+.liquid .chk.on{color:#fff}
+:is(.aurora,.liquid) .bg-primary:not(.btn-primary):not(button){background-image:linear-gradient(90deg,#8B5CF6,#22D3EE);box-shadow:0 0 12px rgb(var(--primary)/.45)}
+.ring-svg{overflow:visible}
+:is(.aurora,.liquid) .ring-svg circle[stroke-linecap]{filter:drop-shadow(0 0 5px currentColor)}
+.aurora .menu{background:rgba(30,22,66,.88);border:1px solid rgba(255,255,255,.16);-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);border-radius:18px}
+.liquid .menu{background:rgba(255,255,255,.82);border:1px solid #fff;-webkit-backdrop-filter:blur(26px);backdrop-filter:blur(26px);border-radius:18px}
+.aurora .menu-item:hover{background:rgba(255,255,255,.10)}
+.aurora #overlay .card{background:linear-gradient(145deg,rgba(48,36,104,.94),rgba(24,17,56,.96))}
+.liquid #overlay .card{background:linear-gradient(145deg,rgba(255,255,255,.95),rgba(240,244,255,.92))}
+.aurora #toasts>div{background:rgba(40,30,84,.9);color:#F0ECFF;border:1px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+.liquid #toasts>div{background:rgba(27,30,66,.92);color:#fff}
+.aurora ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-color:transparent}
+.liquid ::-webkit-scrollbar-thumb{background:rgba(84,80,236,.25);border-color:transparent}
+.aurora .today-strip{background:linear-gradient(120deg,rgba(139,92,246,.38),rgba(236,72,153,.18) 55%,rgba(34,211,238,.18))}
+.liquid .today-strip{background:linear-gradient(120deg,rgba(255,255,255,.85),rgba(199,210,254,.55) 55%,rgba(186,230,253,.6))}
+.aurora .focus-bg{background:radial-gradient(1000px 600px at 70% 20%,rgba(139,92,246,.28),transparent 60%),radial-gradient(800px 500px at 10% 90%,rgba(34,211,238,.16),transparent 60%)}
+.liquid .focus-bg{background:radial-gradient(1000px 600px at 70% 20%,rgba(196,181,253,.5),transparent 60%),radial-gradient(800px 500px at 10% 90%,rgba(125,211,252,.4),transparent 60%)}
+.aurora .logo-mark,.liquid .logo-mark{background:linear-gradient(135deg,#8B5CF6,#22D3EE);color:#fff;border-radius:12px;box-shadow:0 8px 20px -8px rgba(139,92,246,.9),inset 0 1px 0 rgba(255,255,255,.5)}
+.aurora .tcard,.liquid .tcard{border-radius:16px;transition:transform .15s,box-shadow .15s}
+.aurora .tcard:hover,.liquid .tcard:hover{transform:translateY(-2px)}
+.aurora .dots-bg{background-image:radial-gradient(rgba(255,255,255,.14) 1px,transparent 1px)}
+.aurora .text-primary{color:#C7ADFF}
+.aurora .t-gray{background:rgba(255,255,255,.08)}
+.aurora .bg-subtle{background-color:rgba(255,255,255,.07)}
+.aurora .bg-subtle\/60{background-color:rgba(255,255,255,.05)}
+.aurora .hover\:bg-subtle:hover,.aurora .hover\:bg-subtle\/60:hover{background-color:rgba(255,255,255,.10)}
+.aurora .bg-card{background-color:rgba(36,28,72,.72)}
+.aurora .bg-surface\/80{background-color:rgba(11,8,26,.5)}
+.aurora .border-line{border-color:rgba(255,255,255,.12)}
+.aurora .border-line\/70{border-color:rgba(255,255,255,.08)}
+.aurora .divide-line>*{border-color:rgba(255,255,255,.1)}
+.liquid .bg-subtle{background-color:rgba(255,255,255,.55)}
+.liquid .border-line{border-color:rgba(255,255,255,.9)}
+
+/* ---------- стакан воды ---------- */
+.wg{display:block;overflow:visible}
+.wg-water{transition:transform 1.1s cubic-bezier(.3,.9,.3,1)}
+.wg-wave1{animation:wgw1 4.6s linear infinite}
+.wg-wave2{animation:wgw2 6.4s linear infinite}
+@keyframes wgw1{from{transform:translateX(0)}to{transform:translateX(-60px)}}
+@keyframes wgw2{from{transform:translateX(-60px)}to{transform:translateX(0)}}
+.wg.splash .wg-wavebox{animation:wgsplash 1s ease-out}
+@keyframes wgsplash{0%{transform:scaleY(1)}20%{transform:scaleY(2.6)}60%{transform:scaleY(.7)}100%{transform:scaleY(1)}}
+.wg-bubble{animation:wgb 5s ease-in infinite;opacity:0}
+@keyframes wgb{0%{transform:translateY(0);opacity:0}15%{opacity:.8}100%{transform:translateY(-70px);opacity:0}}
+.wg-drop{animation:wgd .7s ease-in forwards}
+@keyframes wgd{0%{transform:translateY(-30px);opacity:0}30%{opacity:1}100%{transform:translateY(18px);opacity:0}}
+.wg-btn{width:38px;height:38px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.14);color:inherit;transition:transform .12s,background .12s}
+.wg-btn:hover{background:rgba(255,255,255,.28);transform:scale(1.08)}
+.wg-btn:active{transform:scale(.94)}
+.wg-add{background:linear-gradient(135deg,#38BDF8,#6366F1);border-color:rgba(255,255,255,.5);color:#fff;box-shadow:0 8px 20px -8px rgba(56,189,248,.9)}
+.wg-add:hover{background:linear-gradient(135deg,#38BDF8,#6366F1);filter:brightness(1.1)}
+
+/* ---------- спорт ---------- */
+.sp-chip{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;border:1px solid rgb(var(--line));background:rgb(var(--card)/.6);font-size:13px;font-weight:600;color:rgb(var(--muted));cursor:pointer;transition:all .15s;user-select:none}
+.sp-chip:hover{color:rgb(var(--ink));border-color:rgb(var(--outline))}
+.sp-chip.on{color:#fff;border-color:transparent;background:linear-gradient(135deg,#8B5CF6,#EC4899);box-shadow:0 8px 20px -10px rgba(168,85,247,.9)}
+.liquid .sp-chip.on{background:linear-gradient(135deg,#5450EC,#22B8E6)}
+.sp-tabs{display:flex;gap:4px;padding:4px;border-radius:999px;border:1px solid rgb(var(--line));background:rgb(var(--card)/.5);overflow-x:auto}
+.sp-tabs button{padding:8px 16px;border-radius:999px;font-size:13px;font-weight:600;color:rgb(var(--muted));white-space:nowrap}
+.sp-tabs button:hover{color:rgb(var(--ink))}
+.sp-tabs button.on{color:#fff;background:linear-gradient(135deg,#8B5CF6,#C25BE0);box-shadow:0 8px 20px -10px rgba(168,85,247,.9)}
+.liquid .sp-tabs button.on{background:linear-gradient(135deg,#5450EC,#3E8BF5)}
+.sp-rank{width:34px;height:34px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;color:#fff;background:linear-gradient(135deg,#8B5CF6,#22D3EE);box-shadow:0 8px 18px -8px rgba(139,92,246,.9);flex-shrink:0}
+.sp-chart path.area{fill:url(#spg)}
+.sp-bar{background:linear-gradient(180deg,#A78BFA,#6366F1);border-radius:8px 8px 4px 4px;box-shadow:0 0 14px rgba(139,92,246,.35)}
+.sp-set input{width:64px;text-align:center}
+.sp-hero{background:linear-gradient(120deg,rgba(139,92,246,.35),rgba(236,72,153,.18) 55%,rgba(34,211,238,.18))}
+.liquid .sp-hero{background:linear-gradient(120deg,rgba(199,210,254,.8),rgba(186,230,253,.6) 55%,rgba(251,207,232,.6))}
