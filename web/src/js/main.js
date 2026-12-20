@@ -5,7 +5,7 @@ import * as timer from './timer.js';
 import * as AI from './ai.js';
 import { bunny } from './mascot.js';
 import { avatar, refresh as refreshProfile } from './profile.js';
-import { THEMES, themeOf } from './themes.js';
+import { THEMES, themeOf, applyGlass } from './themes.js';
 import { checkHabitReminders } from './reminders.js';
 import { checkUpdate, updBadge } from './update.js';
 import today_ from './views/today.js';
@@ -42,6 +42,7 @@ function applyTheme() {
   const t = S.settings().theme || 'light';
   THEMES.forEach(x => { if (x.id !== 'light') document.documentElement.classList.toggle(x.id, t === x.id); });
   if (t === 'aurora') document.documentElement.classList.add('dark');
+  applyGlass(t, S.settings().glassHue);
   try { localStorage.setItem('ritm-theme', t); } catch (e) { }
 }
 function logoGlyph(t) {

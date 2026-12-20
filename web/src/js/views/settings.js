@@ -2,7 +2,7 @@ import * as S from '../store.js';
 import { esc, today } from '../util.js';
 import { act, ic, toast, confirmBox, projectModal } from '../ui.js';
 import * as AI from '../ai.js';
-import { THEMES, themeOf } from '../themes.js';
+import { THEMES, themeOf, applyGlass, GLASS_PRESETS, GLASS_DEFAULT_HUE } from '../themes.js';
 import { avatar, avatarEditor, themeSwatch } from '../profile.js';
 import { MOD, isMac, isWebView } from '../util.js';
 import { checkUpdate, installUpdate, UPD, DEFAULT_REPO } from '../update.js';
@@ -42,7 +42,7 @@ export default {
             <div class="text-label text-muted mt-4">Профиль и тему можно быстро сменить кнопкой с аватаром в правом верхнем углу.</div></div>
         </div>
         <div class="px-6 pb-6"><div class="text-body font-semibold mb-1">Тема оформления</div><div class="text-label text-muted mb-3">Цвета, шрифты и мелкие детали интерфейса</div>
-          <div class="grid grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4 gap-3">${THEMES.map(t => themeSwatch(t, (s.theme || 'light') === t.id)).join('')}</div></div>
+          <div class="grid grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4 gap-3">${THEMES.map(t => themeSwatch(t, (s.theme || 'light') === t.id)).join('')}</div>${glassPalette(s)}</div>
       </div>
       <div class="card p-6">${sec('general', 'tune', 'Общее', 'Погода и запуск')}
         ${row('Город для погоды', `<button class="btn-ghost" data-act="weather-loc">${ic(s.geoAuto === false ? 'location_on' : 'near_me', 'text-[18px]')}${s.geoAuto === false && s.loc ? esc(s.loc.name) : 'Автоматически'}</button>`, 'Можно выбрать любой город мира или определять автоматически')}
@@ -125,7 +125,7 @@ export default {
         <div class="text-sm2 text-muted mb-3">Все изменения записываются в базу сразу. Копии: каждые 10 минут, пока вы что-то меняете (последние 48), и одна за каждый день (30 дней). Перед восстановлением текущие данные тоже сохранятся в копию.</div>
         <div class="flex flex-col divide-y divide-line">${backups.map(b => `<div class="flex items-center justify-between py-2 text-sm2"><span class="flex-1">${new Date(b.time * 1000).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} <span class="text-muted">· ${b.name.startsWith('auto-') ? 'автосохранение' : b.name.startsWith('ritm-') ? 'копия за день' : b.name.startsWith('before-') ? 'до восстановления' : esc(b.name.replace('.json', ''))}</span></span><span class="text-muted">${Math.round(b.size / 1024)} КБ</span><button class="btn-text !h-8" data-act="set-restore" data-n="${esc(b.name)}">Восстановить</button></div>`).join('') || '<div class="text-muted py-2">Копий пока нет</div>'}</div></div>` : ''}
       <div class="card p-6">${sec('upd', 'system_update', 'Обновления', 'Новые версии приходят из GitHub Releases')}
-        ${row('Установленная версия', `<span class="font-mono">${UPD.current || '1.8.0'} · ${isMac ? 'macOS' : 'Windows'}</span>`)}
+        ${row('Установленная версия', `<span class="font-mono">${UPD.current || '1.8.1'} · ${isMac ? 'macOS' : 'Windows'}</span>`)}
         ${row('Репозиторий GitHub', `<input class="inp w-72 font-mono text-[12px]" value="${esc(s.updateRepo || DEFAULT_REPO)}" data-change="set-field" data-f="updateRepo" placeholder="владелец/репозиторий">`, 'Обновления берутся из раздела Releases')}
         ${row('Токен GitHub', `<input type="password" class="inp w-72 font-mono text-[12px]" value="${esc(s.githubToken || '')}" data-change="set-field" data-f="githubToken" placeholder="только для закрытого репозитория">`, 'Нужен, только если репозиторий закрытый: GitHub → Settings → Developer settings → Fine-grained tokens, доступ Contents: Read-only')}
         <div class="pt-4 flex items-center gap-3 flex-wrap">
@@ -138,7 +138,7 @@ export default {
       <div class="card p-6 text-sm2">${sec('keys', 'keyboard', 'Горячие клавиши', 'Чтобы не тянуться к мышке')}
         <div class="grid grid-cols-2 gap-y-2 gap-x-6">${[[`${MOD} + K`, 'Поиск и переходы'], [`${MOD} + J`, 'Ассистент ИИ'], [`${MOD} + плюс / минус`, 'Масштаб интерфейса'], ['N', 'Новая задача'], [`${MOD} + Shift + Пробел`, 'Быстрая запись'], [isMac ? '⌥ + 1…9' : 'Alt + 1…9', 'Переключение разделов'], ['Пробел (в «Фокусе»)', 'Старт / пауза таймера'], ['Esc', 'Закрыть окно или панель'], ['Tab / Enter (майндмап)', 'Новая ветка / соседний узел'], ['Delete (майндмап)', 'Удалить узел']].map(([k, d]) => `<div class="flex items-center gap-3"><span class="font-mono text-[12px] bg-subtle border border-line rounded px-2 py-0.5 whitespace-nowrap">${k}</span><span class="text-muted">${d}</span></div>`).join('')}</div>
       </div>
-      <div class="text-center text-label text-muted pb-4">Ритм · личный планер · версия ${UPD.current || '1.8.0'}</div>
+      <div class="text-center text-label text-muted pb-4">Ритм · личный планер · версия ${UPD.current || '1.8.1'}</div>
     </div></div>`;
   },
 };
@@ -224,3 +224,26 @@ act('set-wipe', async () => {
   const r = await fetch('/api/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(keep) });
   if (r.ok) { await S.load({ fresh: true }); S.emit(); toast('Готово. Чистый лист 🌿'); }
 });
+
+
+// ---------- палитра «Жидкого стекла» ----------
+function glassPalette(s) {
+  if (s.theme !== 'aurora' && s.theme !== 'liquid') return '';
+  const h = Number.isFinite(+s.glassHue) && s.glassHue != null ? +s.glassHue : GLASS_DEFAULT_HUE;
+  const dots = GLASS_PRESETS.map(p => `<button class="w-9 h-9 rounded-full border-2 transition hover:scale-110 ${Math.abs(p.h - h) < 4 ? 'border-ink' : 'border-white/40'}" style="background:linear-gradient(135deg,hsl(${p.h} 90% 66%),hsl(${p.h - 30} 85% 52%))" title="${p.n}" data-act="glass-hue" data-v="${p.h}"></button>`).join('');
+  return `<div class="mt-5 rounded-xl border border-line p-4">
+    <div class="flex items-center justify-between mb-3"><div><div class="text-body font-semibold">Цвет стекла</div><div class="text-label text-muted">Выберите готовый или проведите по палитре — оттенок применится сразу</div></div>
+      <span class="w-9 h-9 rounded-full" id="glass-now" style="background:linear-gradient(135deg,hsl(${h} 90% 66%),hsl(${h - 30} 85% 52%));box-shadow:0 6px 18px -6px hsl(${h} 90% 60%)"></span></div>
+    <div class="flex flex-wrap items-center gap-2 mb-3">${dots}</div>
+    <input type="range" min="0" max="359" value="${h}" class="glass-hue" data-input="glass-hue-live" data-change="glass-hue-save" aria-label="Оттенок">
+  </div>`;
+}
+const setHue = (h, save) => {
+  const s = S.settings();
+  applyGlass(s.theme, h);
+  const now = document.getElementById('glass-now'); if (now) { now.style.background = `linear-gradient(135deg,hsl(${h} 90% 66%),hsl(${h - 30} 85% 52%))`; now.style.boxShadow = `0 6px 18px -6px hsl(${h} 90% 60%)`; }
+  if (save) { s.glassHue = h; S.put('settings', s); }
+};
+act('glass-hue', (el) => setHue(+el.dataset.v, true));
+act('glass-hue-live', (el) => setHue(+el.value, false));
+act('glass-hue-save', (el) => setHue(+el.value, true));

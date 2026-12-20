@@ -110,7 +110,7 @@ function pickHtml() {
   return `<div class="flex flex-col gap-5">
     <div class="card p-6 flex flex-col gap-5">
       <div><div class="text-label text-muted mb-2">1. Где тренируетесь</div>
-        <div class="grid grid-cols-1 @2xl:grid-cols-3 gap-3">${D.PLACES.map(p => `<button class="text-left rounded-2xl border p-4 transition ${p.id === place ? 'border-transparent text-white' : 'border-line hover:border-outline'}" style="${p.id === place ? 'background:linear-gradient(135deg,rgba(139,92,246,.85),rgba(236,72,153,.7));box-shadow:0 14px 30px -16px rgba(168,85,247,.9)' : ''}" data-act="sp-place" data-v="${p.id}"><div class="text-[26px] leading-none mb-1">${p.e}</div><div class="text-title">${p.n}</div><div class="text-label ${p.id === place ? 'opacity-90' : 'text-muted'}">${p.hint}</div></button>`).join('')}</div></div>
+        <div class="grid grid-cols-1 @2xl:grid-cols-3 gap-3">${D.PLACES.map(p => `<button class="text-left rounded-2xl border p-4 transition ${p.id === place ? 'border-transparent text-white' : 'border-line hover:border-outline'}" style="${p.id === place ? 'background:linear-gradient(135deg,hsl(var(--gh) 90% 66% / .85),hsl(calc(var(--gh) + 34) 80% 60% / .7));box-shadow:0 14px 30px -16px hsl(var(--gh) 92% 62% / .9)' : ''}" data-act="sp-place" data-v="${p.id}"><div class="text-[26px] leading-none mb-1">${p.e}</div><div class="text-title">${p.n}</div><div class="text-label ${p.id === place ? 'opacity-90' : 'text-muted'}">${p.hint}</div></button>`).join('')}</div></div>
       <div><div class="text-label text-muted mb-2">2. Что хотите прокачать</div>
         <div class="flex flex-wrap gap-2">${goals.map(id => { const g = D.goalOf(id); return `<span class="sp-chip ${id === goal ? 'on' : ''}" data-act="sp-goal-pick" data-v="${id}"><span>${g.e}</span>${g.n}</span>`; }).join('')}</div></div>
     </div>
@@ -138,7 +138,7 @@ function programsHtml() {
   return `<div class="flex flex-col gap-5">
     <div class="flex flex-wrap gap-2 items-center"><span class="sp-chip ${kind === 'all' ? 'on' : ''}" data-act="sp-kind" data-v="all">Все · ${D.PROGRAMS.length}</span>${D.PLACES.map(p => `<span class="sp-chip ${kind === p.id ? 'on' : ''}" data-act="sp-kind" data-v="${p.id}"><span>${p.e}</span>${p.n} · ${D.PROGRAMS.filter(x => x.kind === p.id).length}</span>`).join('')}</div>
     <div class="grid grid-cols-1 @3xl:grid-cols-2 @6xl:grid-cols-3 gap-4">${list.map(p => `<div class="card p-5 flex flex-col gap-3 cursor-pointer hover:-translate-y-0.5 transition" data-act="sp-prog" data-id="${p.id}">
-      <div class="flex items-center justify-between"><span class="w-10 h-10 rounded-xl flex items-center justify-center text-white" style="background:linear-gradient(135deg,#8B5CF6,#22D3EE)">${ic(D.placeOf(p.kind).icon, 'text-[22px]', true)}</span><span class="pill t-gray">${esc(p.level)}</span></div>
+      <div class="flex items-center justify-between"><span class="w-10 h-10 rounded-xl flex items-center justify-center text-white" style="background:linear-gradient(135deg,hsl(var(--gh) 90% 66%),hsl(calc(var(--gh) - 37) 86% 53%))">${ic(D.placeOf(p.kind).icon, 'text-[22px]', true)}</span><span class="pill t-gray">${esc(p.level)}</span></div>
       <div class="text-title">${esc(p.n)}</div><div class="text-sm2 text-muted flex-1">${esc(p.desc)}</div>
       <div class="flex flex-wrap gap-1.5 text-label"><span class="pill t-sky">${ic('schedule', 'text-[14px]')}${p.min} мин</span><span class="pill t-sage">${ic('event_repeat', 'text-[14px]')}${esc(p.freq)}</span>${p.days.length > 1 ? `<span class="pill t-peach">${p.days.length} ${plural(p.days.length, 'день', 'дня', 'дней')}</span>` : ''}</div></div>`).join('')}</div></div>`;
 }
@@ -171,7 +171,7 @@ function plansHtml() {
   return `<div class="flex flex-col gap-5">
     <div class="flex items-center justify-between"><h3 class="text-h2">Мои планы</h3><div class="flex gap-2"><button class="btn-ghost" data-act="sp-tab" data-t="programs">Готовые программы</button><button class="btn-primary" data-act="sp-plan-new">${ic('add', 'text-[18px]')}Свой план</button></div></div>
     ${ps.map(p => `<div class="card p-5 flex flex-col gap-3">
-      <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl flex items-center justify-center text-white" style="background:linear-gradient(135deg,#8B5CF6,#EC4899)">${ic(D.placeOf(p.kind || 'gym').icon, 'text-[22px]', true)}</span>
+      <div class="flex items-center gap-3"><span class="w-10 h-10 rounded-xl flex items-center justify-center text-white" style="background:linear-gradient(135deg,hsl(var(--gh) 90% 66%),hsl(calc(var(--gh) + 34) 80% 60%))">${ic(D.placeOf(p.kind || 'gym').icon, 'text-[22px]', true)}</span>
         <div class="flex-1 min-w-0"><div class="text-title truncate">${esc(p.name)}</div><div class="text-label text-muted">${p.days.length} ${plural(p.days.length, 'день', 'дня', 'дней')} · ${p.days.reduce((s, d) => s + d.items.length, 0)} упражнений${S.settings().sportActive === p.id ? ' · основной' : ''}</div></div>
         ${S.settings().sportActive === p.id ? '' : `<button class="btn-text !h-8" data-act="sp-plan-main" data-id="${p.id}">Сделать основным</button>`}
         <button class="icon-btn" data-act="sp-plan-edit" data-id="${p.id}" title="Изменить">${ic('edit')}</button><button class="icon-btn" data-act="sp-plan-del" data-id="${p.id}" title="Удалить">${ic('delete')}</button></div>

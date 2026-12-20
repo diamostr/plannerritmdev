@@ -1,5 +1,5 @@
 import * as S from '../store.js';
-import { esc, today, toMin, nowMin, toHM, greeting, QUOTES, MOODS, ring, plural, addDays, MONTHS_N, WD, parseD, dkey, weekStart, COLOR_HEX } from '../util.js';
+import { esc, today, toMin, nowMin, toHM, greeting, QUOTES, MOODS, MONTHS_S, ring, plural, addDays, MONTHS_N, WD, parseD, dkey, weekStart, COLOR_HEX } from '../util.js';
 import { act, ic, ui, setUI, projPill, prioFlag, taskModal, eventModal, menu, navigate, toast } from '../ui.js';
 import * as timer from '../timer.js';
 import { weatherMini, locationModal, loadWeather } from '../weather.js';
@@ -7,7 +7,6 @@ import { missedDays } from '../reminders.js';
 import { face, missMood, missText, moodFace, isKawaii, bunny } from '../mascot.js';
 import { waterCard, mountViz, isWater } from '../viz.js';
 
-let miniMonth = null;
 
 function scheduleCard(k) {
   const s = S.settings();
@@ -111,8 +110,7 @@ function gratitudeCard(k) {
   </div>`;
 }
 
-function miniCal(k) {
-  const m = miniMonth || k.slice(0, 7);
+function dpBody(m, k) {
   const [y, mo] = m.split('-').map(Number);
   const first = new Date(y, mo - 1, 1);
   const start = dkey(new Date(y, mo - 1, 1 - ((first.getDay() + 6) % 7)));
@@ -121,12 +119,21 @@ function miniCal(k) {
   for (let i = 0; i < 42; i++) {
     const d = addDays(start, i), D = parseD(d), inM = D.getMonth() === mo - 1;
     if (i >= 35 && !inM) break;
-    cells += `<button class="relative h-8 rounded-full text-[13px] ${d === k ? 'bg-primary text-on-primary font-semibold' : inM ? 'hover:bg-subtle' : 'text-muted/50 hover:bg-subtle'}" data-act="goto-day" data-d="${d}">${D.getDate()}${busy.has(d) && d !== k ? '<span class="absolute bottom-0.5 left-1/2 -translate-x-1/2 w-1 h-1 rounded-full bg-lavender"></span>' : ''}</button>`;
+    cells += `<button class="relative h-9 rounded-xl text-[14px] transition ${d === k ? 'bg-primary text-on-primary font-semibold' : inM ? 'hover:bg-subtle' : 'text-muted/50 hover:bg-subtle'}" data-act="goto-day" data-d="${d}">${D.getDate()}${busy.has(d) && d !== k ? '<span class="absolute bottom-1 left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-primary/70"></span>' : ''}</button>`;
   }
-  return `<div class="card p-5"><div class="flex items-center justify-between mb-2"><span class="text-title">${MONTHS_N[mo - 1]} ${y}</span>
-    <div class="flex"><button class="icon-btn !w-7 !h-7" data-act="mini-month" data-d="-1">${ic('chevron_left', 'text-[18px]')}</button><button class="icon-btn !w-7 !h-7" data-act="mini-month" data-d="1">${ic('chevron_right', 'text-[18px]')}</button></div></div>
+  return `<div class="flex items-center justify-between mb-3"><span class="text-title" data-dp-title>${MONTHS_N[mo - 1]} ${y}</span>
+    <div class="flex gap-1"><button class="icon-btn !w-8 !h-8" data-act="dp-nav" data-d="-1" data-m="${m}">${ic('chevron_left', 'text-[20px]')}</button><button class="icon-btn !w-8 !h-8" data-act="dp-nav" data-d="1" data-m="${m}">${ic('chevron_right', 'text-[20px]')}</button></div></div>
     <div class="grid grid-cols-7 text-center text-label text-muted mb-1">${WD.map(w => `<span>${w}</span>`).join('')}</div>
-    <div class="grid grid-cols-7 gap-y-0.5 text-center">${cells}</div></div>`;
+    <div class="grid grid-cols-7 gap-y-1 text-center">${cells}</div>`;
+}
+// дата в шапке «Сегодня»: при наведении раскрывается календарь месяца
+function dateChip(k) {
+  const D = parseD(k);
+  return `<div class="dp relative shrink-0" tabindex="0">
+    <button class="flex items-center gap-2 rounded-full bg-subtle/80 hover:bg-subtle px-3.5 h-10" data-act="goto-day" data-d="${k}" title="Открыть календарь">${ic('calendar_month', '!text-[20px] text-primary')}<span class="text-title">${WD[(D.getDay() + 6) % 7]}, ${D.getDate()} ${MONTHS_S[D.getMonth()]}</span></button>
+    <div class="dp-pop absolute right-0 top-full pt-2 z-50"><div class="card dp-card w-[320px] p-5" id="dp-body">${dpBody(k.slice(0, 7), k)}
+      <div class="flex gap-2 mt-3 pt-3 border-t border-line"><button class="btn-ghost !h-9 flex-1" data-act="goto-day" data-d="${k}">Сегодня</button><button class="btn-primary !h-9 flex-1" data-act="goto-cal">Открыть календарь</button></div></div></div>
+  </div>`;
 }
 
 function weekFocusCard() {
@@ -152,15 +159,14 @@ export default {
           <div class="text-sm2 text-muted truncate">${tasksN} ${plural(tasksN, 'задача', 'задачи', 'задач')} · ${evN} ${plural(evN, 'встреча', 'встречи', 'встреч')} ${new Date().getHours() < 12 ? 'сегодня' : 'впереди'}<span class="hidden @5xl:inline italic"> · «${quote}»</span></div>
         </div>
         <div class="flex items-center gap-1.5" title="Как ты себя чувствуешь?">${MOODS.map(m => `<button class="w-9 h-9 rounded-full text-[19px] flex items-center justify-center transition ${j.mood === m.v ? 'bg-primary-c ring-2 ring-primary' : 'hover:bg-subtle'}" title="${m.t}" data-act="today-mood" data-v="${m.v}">${isKawaii() ? moodFace(m.v, 30) : m.e}</button>`).join('')}</div>
+        ${dateChip(k)}
         ${weatherMini()}
       </div>
       <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-4">${scheduleCard(k)}</div>
       <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-5">${tasksCard(k)}</div>
-      <div class="col-span-12 @4xl:col-span-3 flex flex-col gap-5">${top3Card(k)}${timer.active() ? focusCard() : ''}${weekFocusCard()}</div>
-      <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-4">${habitsCard(k)}</div>
-      <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-3">${waterCard(k)}</div>
-      <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-3">${gratitudeCard(k)}</div>
-      <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-2">${miniCal(k)}</div>
+      <div class="col-span-12 @4xl:col-span-3 flex flex-col gap-5">${top3Card(k)}${waterCard(k)}${timer.active() ? focusCard() : ''}${weekFocusCard()}</div>
+      <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-7">${habitsCard(k)}</div>
+      <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-5">${gratitudeCard(k)}</div>
     </div>`;
   },
   mount(root) {
@@ -184,7 +190,13 @@ act('today-add-event', () => eventModal({ date: today(), start: toHM(Math.ceil((
 act('focus-task', (el) => { timer.setTask(el.dataset.id); timer.setMode('focus'); timer.start(); toast('Фокус запущен'); });
 act('timer-toggle', () => timer.toggle());
 act('goto-day', (el) => { setUI({ calDate: el.dataset.d, calView: 'day' }); navigate('calendar'); });
-act('mini-month', (el) => { const m = miniMonth || today().slice(0, 7); const [y, mo] = m.split('-').map(Number); const d = new Date(y, mo - 1 + +el.dataset.d, 1); miniMonth = dkey(d).slice(0, 7); S.emit(); });
+act('dp-nav', (el) => {
+  const [y, mo] = el.dataset.m.split('-').map(Number); const d = new Date(y, mo - 1 + +el.dataset.d, 1);
+  const box = document.getElementById('dp-body'); if (!box) return;
+  const keep = box.lastElementChild; // кнопки «Сегодня / Открыть календарь»
+  box.innerHTML = dpBody(dkey(d).slice(0, 7), today()); box.appendChild(keep);
+});
+act('goto-cal', () => { setUI({ calView: 'month' }); navigate('calendar'); });
 act('today-mood', (el) => {
   const k = today(), j = S.journalDoc(k);
   j.mood = +el.dataset.v; S.put('journal', j);

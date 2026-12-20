@@ -1,7 +1,7 @@
 // Available themes: id = class on <html> (light has none)
 export const THEMES = [
-  { id: 'aurora', name: 'Аврора', icon: 'auto_awesome', sw: ['#0B081A', '#241A4A', '#B084FF', '#F0ECFF'] },
-  { id: 'liquid', name: 'Жидкое стекло', icon: 'water_drop', sw: ['#EAF0FF', '#FFFFFF', '#5450EC', '#1B1E42'] },
+  { id: 'aurora', name: 'Жидкое стекло', icon: 'auto_awesome', sw: ['#070F1C', '#122A4A', '#7CC4FF', '#EAF4FF'] },
+  { id: 'liquid', name: 'Стекло · светлое', icon: 'water_drop', sw: ['#EAF4FF', '#FFFFFF', '#2E8BEA', '#172C45'] },
   { id: 'light', name: 'Светлая', icon: 'light_mode', sw: ['#FAF8F5', '#7C9A82', '#E8B4A0', '#2B2B2E'] },
   { id: 'dark', name: 'Тёмная', icon: 'dark_mode', sw: ['#0A1020', '#101A30', '#4C8DFF', '#E6ECF8'] },
   { id: 'kawaii', name: 'Хэлоу, Ника!', icon: 'pets', sw: ['#FFF6F9', '#FFD3E1', '#E83E6C', '#6B2D42'] },
@@ -12,3 +12,38 @@ export const themeOf = (id) => THEMES.find(t => t.id === id) || THEMES[0];
 
 // themes that use the dark palette (the `dark` class is added together with the theme class)
 export const isDarkTheme = (id) => id === 'dark' || id === 'aurora';
+
+
+// ---------- «Жидкое стекло»: палитра по одному оттенку ----------
+export const GLASS_PRESETS = [
+  { h: 205, n: 'Океан' }, { h: 178, n: 'Бирюза' }, { h: 150, n: 'Изумруд' }, { h: 262, n: 'Фиолет' },
+  { h: 322, n: 'Роза' }, { h: 12, n: 'Коралл' }, { h: 38, n: 'Янтарь' },
+];
+export const GLASS_DEFAULT_HUE = 205;
+const isGlass = (t) => t === 'aurora' || t === 'liquid';
+const GLASS_KEYS = ['--surface', '--card', '--sidebar', '--subtle', '--ink', '--muted', '--outline', '--line', '--primary', '--on-primary-c', '--primary-c'];
+function hslRgb(h, s, l) {
+  s /= 100; l /= 100;
+  const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return `${Math.round(f(0) * 255)} ${Math.round(f(8) * 255)} ${Math.round(f(4) * 255)}`;
+}
+// Ставит оттенок и пересчитывает палитру (цвета-«токены» приложения) под выбранный оттенок.
+export function applyGlass(theme, hue) {
+  const st = document.documentElement.style;
+  if (!isGlass(theme)) { GLASS_KEYS.forEach(k => st.removeProperty(k)); st.removeProperty('--gh'); return; }
+  const h = Number.isFinite(+hue) ? ((+hue % 360) + 360) % 360 : GLASS_DEFAULT_HUE;
+  st.setProperty('--gh', String(h));
+  const P = theme === 'aurora' ? {
+    '--surface': [h, 55, 7], '--card': [h, 44, 19], '--sidebar': [h, 53, 11], '--subtle': [h, 40, 27],
+    '--ink': [h, 100, 96], '--muted': [h, 30, 73], '--outline': [h, 25, 54], '--line': [h, 36, 33],
+    '--primary': [h, 100, 76], '--primary-c': [h, 51, 33], '--on-primary-c': [h, 100, 92],
+  } : {
+    '--surface': [h, 100, 96], '--card': [0, 0, 100], '--sidebar': [h, 100, 98], '--subtle': [h, 100, 97],
+    '--ink': [h, 50, 18], '--muted': [h, 20, 47], '--outline': [h, 45, 70], '--line': [h, 70, 89],
+    '--primary': [h, 80, 52], '--primary-c': [h, 100, 93], '--on-primary-c': [h, 60, 28],
+  };
+  for (const [k, [a, b, c]] of Object.entries(P)) st.setProperty(k, hslRgb(a, b, c));
+  // цвет «стеклянных» градиентов в CSS берётся из --gh; для шапки и браузера
+  try { localStorage.setItem('ritm-gh', String(h)); } catch (e) { }
+}
