@@ -519,15 +519,22 @@ input[type=range]{accent-color:rgb(var(--primary))}
 html:not(.aurora):not(.liquid) .dp-card{background:rgb(var(--card))}
 .today-strip{position:relative;z-index:30}
 
-/* фигурки поз йоги */
-.yf{display:block;border-radius:16px;background:linear-gradient(160deg,hsl(var(--gh) 70% 60% / .16),hsl(var(--gh) 60% 50% / .05));border:1px solid rgb(var(--line))}
-.yf-card{width:210px;flex-shrink:0;align-self:center}
-.yf-wide{width:min(100%,360px);margin:8px 0 8px 36px}
-.yf-n{fill:hsl(var(--gh) 85% 62%);stroke:hsl(var(--gh) 85% 62%);stroke-linecap:round;stroke-linejoin:round}
-.yf-n path,.yf-f path{fill:none}
-.yf-f{stroke:hsl(var(--gh) 55% 45%);stroke-linecap:round;stroke-linejoin:round;fill:none;opacity:.85}
-.yf-mat{fill:hsl(var(--gh) 60% 50% / .28)}
-.yf-wall{stroke:rgb(var(--outline));stroke-width:3;opacity:.7}
-.yf-ring{fill:none;stroke:hsl(var(--gh) 85% 62%);stroke-width:2}
-.liquid .yf-n{fill:hsl(var(--gh) 80% 48%);stroke:hsl(var(--gh) 80% 48%)}
-.liquid .yf-f{stroke:hsl(var(--gh) 55% 62%)}
+/* фигурки поз йоги: плоская иллюстрация */
+.yf{display:block;border-radius:18px;background:linear-gradient(170deg,hsl(var(--gh) 70% 82% / .30),hsl(var(--gh) 60% 70% / .12));border:1px solid rgb(var(--line))}
+.yf-card{width:230px;flex-shrink:0;align-self:center}
+.yf-wide{width:min(100%,380px);margin:8px 0 8px 36px}
+.yf path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.yf .yf-skin{fill:#F2B79B;stroke:none}
+.yf .yf-skin-s{stroke:#F2B79B}
+.yf .yf-hair{fill:#3a2a3d;stroke:none}
+.yf .yf-top{stroke:hsl(var(--gh) 70% 62%)}
+.yf .yf-top-f{fill:hsl(var(--gh) 70% 62%)}
+.yf .yf-pants{stroke:hsl(var(--gh) 50% 28%)}
+.yf .yf-pants-f{fill:hsl(var(--gh) 50% 28%)}
+.yf .yf-far{opacity:.82;filter:brightness(.86)}
+.yf .yf-face{stroke:#4a2f3f;fill:none}
+.yf .yf-blush{fill:#F28B8B;opacity:.55;stroke:none}
+.yf .yf-mat{fill:hsl(var(--gh) 55% 72%);opacity:.85}
+.yf .yf-wall{fill:hsl(var(--gh) 30% 60%);opacity:.5}
+.yf .yf-ring{fill:none;stroke:hsl(var(--gh) 85% 70%);stroke-width:2}
+.liquid .yf .yf-mat{fill:hsl(var(--gh) 55% 72%)}

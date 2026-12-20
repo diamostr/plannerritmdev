@@ -158,6 +158,9 @@ function frameAt(id, tsec) {
   return fr;
 }
 
+const SUPINE = new Set(['y_bridge', 'y_legswall', 'y_savasana', 'y_happybaby', 'y_suptwist', 'y_hamstring']);
+const pl = (p, w, cls, extra = '') => `<path d="${path(p)}" stroke-width="${w.toFixed(1)}" class="${cls}" ${extra}/>`;
+
 export function figInner(id, tsec = 1.6) {
   const P = POSES[id]; if (!P) return '';
   let fr = frameAt(id, tsec);
@@ -169,11 +172,27 @@ export function figInner(id, tsec = 1.6) {
   const tr = (p) => [W / 2 + (p[0] - ft.cx) * sc, GROUND + (p[1] - low) * sc];
   const T = (a) => a.map(tr);
   const spine = T(m.spine), head = tr(m.head), an = T(m.an), af = T(m.af), ln = T(m.ln), lf = T(m.lf);
-  const wall = P.wall ? `<line x1="${(spine[0][0] - 12).toFixed(1)}" y1="16" x2="${(spine[0][0] - 12).toFixed(1)}" y2="${GROUND}" class="yf-wall"/>` : '';
-  const ring = P.ring ? `<circle cx="${((spine[1][0] + spine[2][0]) / 2).toFixed(1)}" cy="${((spine[1][1] + spine[2][1]) / 2).toFixed(1)}" r="${(16 + (br + 1) * 7).toFixed(1)}" class="yf-ring" opacity="${(0.55 - (br + 1) * 0.22).toFixed(2)}"/>` : '';
-  return `<rect x="14" y="${GROUND + 3}" width="${W - 28}" height="5" rx="2.5" class="yf-mat"/>${wall}${ring}
-    <g class="yf-f"><path d="${path(lf)}" stroke-width="${(4.6 * sc).toFixed(1)}"/><path d="${path(af)}" stroke-width="${(3.9 * sc).toFixed(1)}"/></g>
-    <g class="yf-n"><path d="${path(ln)}" stroke-width="${(5.2 * sc).toFixed(1)}"/><path d="${path(spine)}" stroke-width="${(7.6 * sc).toFixed(1)}"/><path d="${path(an)}" stroke-width="${(4.2 * sc).toFixed(1)}"/><circle cx="${head[0].toFixed(1)}" cy="${head[1].toFixed(1)}" r="${(7.2 * sc).toFixed(1)}" stroke="none"/></g>`;
+  const wall = P.wall ? `<rect x="${(spine[0][0] - 16).toFixed(1)}" y="12" width="6" height="${GROUND - 9}" rx="3" class="yf-wall"/>` : '';
+  const ring = P.ring ? `<circle cx="${((spine[1][0] + spine[2][0]) / 2).toFixed(1)}" cy="${((spine[1][1] + spine[2][1]) / 2).toFixed(1)}" r="${(18 + (br + 1) * 8).toFixed(1)}" class="yf-ring" opacity="${(0.6 - (br + 1) * 0.25).toFixed(2)}"/>` : '';
+  const r = 7.6 * sc, rot = 180 - fr.h, flip = SUPINE.has(id) ? -1 : 1;
+  const k = sc;
+  const face = `<g transform="translate(${head[0].toFixed(1)} ${head[1].toFixed(1)}) rotate(${rot.toFixed(1)}) scale(${flip} 1)">
+      <circle cx="${(-r * .22).toFixed(1)}" cy="${(-r * .05).toFixed(1)}" r="${(r * 1.12).toFixed(1)}" class="yf-hair"/>
+      <circle cx="${(-r * .42).toFixed(1)}" cy="${(-r * 1.2).toFixed(1)}" r="${(r * .5).toFixed(1)}" class="yf-hair"/>
+      <circle r="${r.toFixed(1)}" class="yf-skin"/>
+      <path d="M${(-r * 1.02).toFixed(1)} ${(-r * .1).toFixed(1)}A${(r * 1.04).toFixed(1)} ${(r * 1.04).toFixed(1)} 0 0 1 ${(r * .92).toFixed(1)} ${(-r * .5).toFixed(1)}Q${(r * .1).toFixed(1)} ${(-r * .15).toFixed(1)} ${(-r * 1.02).toFixed(1)} ${(-r * .1).toFixed(1)}Z" class="yf-hair"/>
+      <path d="M${(r * .12).toFixed(1)} ${(r * .02).toFixed(1)}q${(r * .2).toFixed(1)} ${(-r * .24).toFixed(1)} ${(r * .4).toFixed(1)} 0M${(r * .22).toFixed(1)} ${(r * .42).toFixed(1)}q${(r * .2).toFixed(1)} ${(r * .2).toFixed(1)} ${(r * .4).toFixed(1)} 0" class="yf-face" stroke-width="${(1.1 * k).toFixed(2)}"/>
+      <circle cx="${(r * .5).toFixed(1)}" cy="${(r * .32).toFixed(1)}" r="${(r * .2).toFixed(1)}" class="yf-blush"/></g>`;
+  const foot = (l) => pl(l.slice(2), 4.4 * k, 'yf-skin-s');
+  const hand = (a) => `<circle cx="${a[2][0].toFixed(1)}" cy="${a[2][1].toFixed(1)}" r="${(3.1 * k).toFixed(1)}" class="yf-skin"/>`;
+  return `<rect x="10" y="${GROUND + 3}" width="${W - 20}" height="6" rx="3" class="yf-mat"/>${wall}${ring}
+    <g class="yf-far">${pl(af, 4.8 * k, 'yf-skin-s')}${hand(af)}${pl(lf.slice(0, 3), 8 * k, 'yf-pants')}${foot(lf)}</g>
+    ${pl(spine, 14 * k, 'yf-top')}
+    <circle cx="${spine[0][0].toFixed(1)}" cy="${spine[0][1].toFixed(1)}" r="${(7.4 * k).toFixed(1)}" class="yf-pants-f"/>
+    ${pl(ln.slice(0, 3), 8.6 * k, 'yf-pants')}${foot(ln)}
+    ${pl([spine[2], head], 4.2 * k, 'yf-skin-s')}${face}
+    <circle cx="${((spine[1][0] * .3 + spine[2][0] * .7)).toFixed(1)}" cy="${((spine[1][1] * .3 + spine[2][1] * .7)).toFixed(1)}" r="0" />
+    ${pl(an, 5.2 * k, 'yf-skin-s')}<circle cx="${(spine[1][0] * .2 + spine[2][0] * .8).toFixed(1)}" cy="${(spine[1][1] * .2 + spine[2][1] * .8).toFixed(1)}" r="${(5.6 * k).toFixed(1)}" class="yf-top-f"/>${hand(an)}`;
 }
 
 // html фигурки: внутри — кадр «в позе», дальше его оживляет общий цикл
