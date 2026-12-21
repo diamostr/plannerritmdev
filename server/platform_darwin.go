@@ -268,3 +268,5 @@ func unzip(src, dst string) error {
 }
 
 func runNativeWindow(url, dir string) int { return 1 }
+
+func isAndroid() bool { return false }

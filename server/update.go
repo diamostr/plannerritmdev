@@ -76,7 +76,8 @@ func pickAsset(r *ghRelease, token string) (name, url string, size int64) {
 	for _, a := range r.Assets {
 		n := strings.ToLower(a.Name)
 		ok := (runtime.GOOS == "windows" && strings.HasSuffix(n, ".exe") && strings.Contains(n, "win")) ||
-			(runtime.GOOS == "darwin" && strings.HasSuffix(n, ".zip") && strings.Contains(n, "mac"))
+			(runtime.GOOS == "darwin" && strings.HasSuffix(n, ".zip") && strings.Contains(n, "mac")) ||
+			(isAndroid() && strings.HasSuffix(n, ".apk"))
 		if ok {
 			if token != "" && a.APIURL != "" {
 				return a.Name, a.APIURL, a.Size
@@ -155,6 +156,9 @@ func (s *Store) updateHandlers(mux *http.ServeMux) {
 		if runtime.GOOS == "darwin" {
 			dl = filepath.Join(filepath.Dir(s.dir), name+".download")
 		}
+		if isAndroid() {
+			dl = filepath.Join(s.dir, "update.apk")
+		}
 		if err := download(url, dl, token); err != nil {
 			jsonErr(w, 502, "Не удалось скачать обновление: "+err.Error())
 			return
@@ -163,6 +167,10 @@ func (s *Store) updateHandlers(mux *http.ServeMux) {
 		if err := applyUpdate(dl); err != nil {
 			log.Println("update apply:", err)
 			jsonErr(w, 500, "Не удалось установить: "+err.Error())
+			return
+		}
+		if isAndroid() { // the Android app takes the file from here and shows the system installer
+			writeJSON(w, map[string]any{"ok": true, "version": rel.Tag, "apk": true})
 			return
 		}
 		writeJSON(w, map[string]any{"ok": true, "version": rel.Tag})

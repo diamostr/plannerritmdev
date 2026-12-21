@@ -1,7 +1,7 @@
 name: Release
 
 # Change appVersion in server/main.go and push to main (or push a tag like v1.5):
-# builds Windows (.exe) on Linux and macOS (.zip for updates + .dmg) on a real Mac (proper ad-hoc signature,
+# builds Windows (.exe) on Linux, Android (.apk, tablets) and macOS (.zip for updates + .dmg) on a real Mac (proper ad-hoc signature,
 # native .dmg), then publishes GitHub Release v<appVersion> if it doesn't exist yet.
 on:
   push:
@@ -74,8 +74,43 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: macos, path: dist/ }
 
+  android:
+    needs: version
+    if: needs.version.outputs.build == '1'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.24' }
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - name: Build web and the Go server for Android (static linux binaries shipped as libritm.so)
+        run: |
+          (cd web && npm ci)
+          D=server/dist; rm -rf $D && mkdir -p $D
+          (cd web && npx tailwindcss -c tailwind.config.js -i src/input.css -o ../$D/app.css --minify)
+          cp -r web/src/js web/src/fonts web/src/index.html web/src/icon.svg $D/
+          J=android/app/src/main/jniLibs
+          mkdir -p $J/arm64-v8a $J/armeabi-v7a $J/x86_64
+          cd server
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o ../$J/arm64-v8a/libritm.so .
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm GOARM=7 go build -trimpath -ldflags "-s -w" -o ../$J/armeabi-v7a/libritm.so .
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../$J/x86_64/libritm.so .
+      - name: Build the APK
+        working-directory: android
+        run: |
+          V=$(grep -o 'appVersion = "[^"]*"' ../server/main.go | cut -d'"' -f2)
+          gradle --no-daemon assembleRelease -PritmVersion=$V
+          mkdir -p ../dist && cp app/build/outputs/apk/release/app-release.apk ../dist/Ritm-Android.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: dist/ }
+
   release:
-    needs: [version, windows, macos]
+    needs: [version, windows, macos, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

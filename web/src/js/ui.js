@@ -259,6 +259,10 @@ act('go-settings', (el) => goSettings(el.dataset.id || ''));
 
 // save a text file: browser download, or through the local server in the macOS window
 export async function download(name, text, type = 'text/plain') {
+  if (window.RitmAndroid) { // Android app: save into the Downloads folder
+    try { toast(window.RitmAndroid.saveFile(name, text, type)); } catch (e) { toast('Не удалось сохранить файл'); }
+    return;
+  }
   if (isWebView) {
     try {
       const r = await fetch('/api/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, content: text }) });

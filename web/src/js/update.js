@@ -35,6 +35,11 @@ export async function installUpdate() {
     const r = await fetch('/api/update/install', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ repo: repo(), token: token() }) });
     const j = await r.json();
     if (!r.ok) throw new Error(j.error || r.status);
+    if (j.apk) { // Android: hand the downloaded .apk to the system installer
+      UPD.busy = ''; S.emit();
+      if (window.RitmAndroid) window.RitmAndroid.installApk(); else UPD.error = 'Откройте скачанный файл обновления вручную';
+      return;
+    }
     toast('Обновление установлено, перезапускаю…', { ms: 8000 });
     // wait for the new version to come up, then reload the page
     const t0 = Date.now();

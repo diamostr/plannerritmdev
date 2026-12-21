@@ -167,3 +167,5 @@ func applyUpdate(file string) error {
 	}
 	return exec.Command(exe, "--after-update").Start()
 }
+
+func isAndroid() bool { return false }

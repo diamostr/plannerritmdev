@@ -19,6 +19,9 @@ func openURL(u string) error {
 	case "darwin":
 		return exec.Command("open", u).Start()
 	default:
+		if isAndroid() {
+			return exec.Command("/system/bin/am", "start", "-a", "android.intent.action.VIEW", "-d", u).Start()
+		}
 		return exec.Command("xdg-open", u).Start()
 	}
 }
