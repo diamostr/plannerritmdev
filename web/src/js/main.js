@@ -6,6 +6,7 @@ import * as AI from './ai.js';
 import { bunny } from './mascot.js';
 import { avatar, refresh as refreshProfile } from './profile.js';
 import { THEMES, themeOf, applyGlass } from './themes.js';
+import { isTouch } from './touch.js';
 import { checkHabitReminders } from './reminders.js';
 import { checkUpdate, updBadge } from './update.js';
 import today_ from './views/today.js';
@@ -44,7 +45,27 @@ function applyTheme() {
   if (t === 'aurora') document.documentElement.classList.add('dark');
   applyGlass(t, S.settings().glassHue);
   try { localStorage.setItem('ritm-theme', t); } catch (e) { }
+  setTimeout(syncBars, 60);
 }
+// Android: paint the system bars in the page colour
+function syncBars() {
+  if (!window.RitmAndroid) return;
+  try {
+    const bg = getComputedStyle(document.body).backgroundColor, m = bg.match(/[\d.]+/g) || [0, 0, 0];
+    const lum = (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) / 255;
+    window.RitmAndroid.setBars(bg, lum > 0.55);
+  } catch (e) { }
+}
+window.__ritmBack = () => {
+  if (document.querySelector('[data-rem]')) return false;
+  closeMenu(); // a menu is closed together with the next step below, no matter
+  if (closeTopModal()) return true;
+  if (AI.closeChat()) return true;
+  if (ui.sidebarWide) { setUI({ sidebarWide: false }); return true; }
+  if (ui.openTask) { setUI({ openTask: null }); return true; }
+  if (route() !== 'today') { navigate('today'); return true; }
+  return false;
+};
 function logoGlyph(t) {
   if (t === 'aurora' || t === 'liquid') return ic('auto_awesome', 'text-[20px]', true);
   if (t === 'tiffany') return ic('diamond', 'text-[20px]');
@@ -59,8 +80,13 @@ const KAWAII_LINES = ['Мяу! Ты молодец ♡', 'Мур… не заб�
 act('theme', (el) => { const s = S.settings(); s.theme = el.dataset.v; S.put('settings', s); applyTheme(); refreshProfile(); });
 
 // ---------- shell ----------
+// touch tablet held upright: the menu is a narrow icon rail, the full menu slides over the page
+const portraitTouch = () => isTouch && innerWidth < 900;
 function sidebar(r) {
-  const mini = !!ui.sidebarMini; // only the collapse button changes the menu size
+  if (!portraitTouch()) return sidebarImpl(r, !!ui.sidebarMini);
+  return sidebarImpl(r, true) + (ui.sidebarWide ? `<div class="fixed inset-0 z-40 flex"><div class="h-full shadow-pop">${sidebarImpl(r, false)}</div><div class="flex-1 bg-black/30" data-act="sidebar-toggle"></div></div>` : '');
+}
+function sidebarImpl(r, mini) { // only the collapse button changes the menu size
   const s = S.settings();
   const lateCount = S.tasks().filter(t => !S.isDone(t) && t.due && t.due <= today()).length;
   if (mini) {
@@ -80,7 +106,7 @@ function sidebar(r) {
       <div class="flex items-center gap-2">${logo(s.theme, 38)}<span class="text-h2">Ритм</span>${updBadge()}</div>
       <button class="icon-btn !w-8 !h-8" data-act="sidebar-toggle" title="Свернуть меню">${ic('left_panel_close', 'text-[20px]')}</button>
     </div>
-    <button class="flex items-center gap-2 h-9 px-3 rounded-md border border-line bg-card text-muted text-sm2 hover:border-outline" data-act="search">${ic('search', 'text-[18px]')}<span class="flex-1 text-left">Поиск…</span><span class="text-[11px] font-mono bg-subtle rounded px-1.5 py-0.5">${MOD} K</span></button>
+    <button class="flex items-center gap-2 h-9 px-3 rounded-md border border-line bg-card text-muted text-sm2 hover:border-outline" data-act="search">${ic('search', 'text-[18px]')}<span class="flex-1 text-left">Поиск…</span><span class="kbd-hint text-[11px] font-mono bg-subtle rounded px-1.5 py-0.5">${MOD} K</span></button>
     <nav class="flex flex-col gap-1">
       ${Object.entries(ROUTES).filter(([, x]) => !x.hidden).map(([k, x]) => { const on = k === r || (k === 'practices' && r === 'focus'); return `<a data-go="${k}" class="nav-item ${on ? 'on' : ''}">${ic(x.icon, 'text-[20px]', on)}<span class="flex-1 truncate">${x.name}</span>${k === 'tasks' && lateCount ? `<span class="text-[11px] font-semibold rounded-full bg-peach-t text-on-peach-t px-2">${lateCount}</span>` : ''}${k === 'practices' && timer.T.running ? `<span class="text-[11px] font-mono text-primary" data-timer>${timer.fmt(timer.left())}</span>` : ''}</a>`; }).join('')}
     </nav>
@@ -155,9 +181,12 @@ function render() {
   if (refocus) { const el = app.querySelector(`[data-refocus="${refocus}"]`); if (el) el.focus(); }
 }
 let pendingRender = false;
+ui.sidebarWide = false;
+let wasPortrait = portraitTouch();
+window.addEventListener('resize', () => { const n = portraitTouch(); if (n !== wasPortrait) { wasPortrait = n; ui.sidebarWide = false; render(); } });
 document.addEventListener('focusout', () => setTimeout(() => { if (pendingRender) render(); }, 0));
 S.onChange(render);
-window.addEventListener('hashchange', () => { closeMenu(); render(); document.getElementById('main')?.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { closeMenu(); if (ui.sidebarWide) ui.sidebarWide = false; render(); document.getElementById('main')?.scrollTo(0, 0); });
 
 // ---------- global delegation ----------
 document.addEventListener('click', (e) => {
@@ -194,7 +223,7 @@ document.addEventListener('keydown', (e) => {
 
 act('theme-menu', (el) => menu(el, THEMES.map(t => ({ icon: t.icon, label: t.name, check: (S.settings().theme || 'light') === t.id, onClick: () => actions.theme({ dataset: { v: t.id } }) })), { align: 'right' }));
 act('retry-conn', async () => { const ok = await S.reconnect(); toast(ok ? 'Связь восстановлена ✓' : S.OFFLINE_MSG, { ms: ok ? 3000 : 9000 }); });
-act('sidebar-toggle', () => setUI({ sidebarMini: !ui.sidebarMini }));
+act('sidebar-toggle', () => portraitTouch() ? setUI({ sidebarWide: !ui.sidebarWide }) : setUI({ sidebarMini: !ui.sidebarMini }));
 act('projects-fold', () => setUI({ projectsOpen: !ui.projectsOpen }));
 act('buddy', (el) => { const sp = el.querySelector('.speech'); if (sp) sp.textContent = KAWAII_LINES[Math.floor(Math.random() * KAWAII_LINES.length)]; el.querySelector('svg')?.classList.remove('buddy-jump'); void el.offsetWidth; el.querySelector('svg')?.classList.add('buddy-jump'); });
 act('open-project', (el) => { setUI({ taskProject: el.dataset.id }); navigate('tasks'); });

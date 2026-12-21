@@ -547,3 +547,25 @@ html:not(.aurora):not(.liquid) .dp-card{background:rgb(var(--card))}
 .yf-dots{display:flex;gap:4px;flex-shrink:0}
 .yf-dots i{width:6px;height:6px;border-radius:50%;background:rgb(var(--line))}
 .yf-dots i.on{background:rgb(var(--primary))}
+
+/* ---------- touch screens (Android tablet app): html.touch is set by js/touch.js ---------- */
+.touch{-webkit-tap-highlight-color:transparent}
+.touch .cal-block,.touch [data-node],.touch [draggable=true],.touch .cal-col,.touch [data-act=habit-cell]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.touch [data-mm-canvas]{touch-action:none}
+.touch .cal-resize{height:20px}
+/* hover-only controls are always visible under a finger */
+.touch .group .hidden.group-hover\:inline-flex{display:inline-flex}
+.touch .group .hidden.group-hover\:flex{display:flex}
+.touch .group .group-hover\:hidden{display:none}
+.touch .group-hover\:opacity-100{opacity:1}
+.touch .group .opacity-0{opacity:.6}
+/* bigger targets */
+.touch .icon-btn{min-width:42px;min-height:42px}
+.touch .btn,.touch .btn-primary,.touch .btn-ghost,.touch .btn-danger,.touch .btn-text{min-height:42px}
+.touch .nav-item{height:46px}
+.touch .menu-item{min-height:44px;display:flex;align-items:center}
+.touch .inp{min-height:42px}
+.touch .chk{transform:scale(1.15)}
+.touch .upd-tip{display:none}
+/* the keyboard shortcut hints mean nothing without a keyboard */
+.touch kbd,.touch .kbd-hint{display:none}

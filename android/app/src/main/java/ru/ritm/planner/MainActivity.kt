@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private lateinit var status: TextView
     private var server: Process? = null
+    private var rootView: FrameLayout? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private val base = "http://127.0.0.1:17321/"
 
@@ -42,6 +43,9 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = FrameLayout(this)
+        rootView = root
+        root.fitsSystemWindows = true // the page sits between the status and navigation bars
+        root.setBackgroundColor(Color.parseColor("#FAF8F5"))
         web = WebView(this)
         web.setBackgroundColor(Color.TRANSPARENT)
         status = TextView(this).apply {
@@ -144,8 +148,10 @@ class MainActivity : Activity() {
     }
 
     override fun onBackPressed() {
-        // keep the server and the page alive in the background instead of closing
-        moveTaskToBack(true)
+        // first let the page close a dialog / menu / panel; if it has nothing to close, send the app to the background
+        web.evaluateJavascript("(function(){try{return !!(window.__ritmBack&&window.__ritmBack())}catch(e){return false}})()") { r ->
+            if (r != "true") moveTaskToBack(true)
+        }
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -171,6 +177,25 @@ class MainActivity : Activity() {
     }
 
     inner class Bridge {
+        /** Paints the system bars in the page colour; [css] is a CSS colour like rgb(10, 16, 32). */
+        @JavascriptInterface
+        fun setBars(css: String, lightBackground: Boolean) {
+            val m = Regex("[\\d.]+").findAll(css).map { it.value.toDouble().toInt() }.toList()
+            if (m.size < 3) return
+            val c = Color.rgb(m[0], m[1], m[2])
+            runOnUiThread {
+                rootView?.setBackgroundColor(c)
+                window.statusBarColor = c
+                window.navigationBarColor = c
+                var f = window.decorView.systemUiVisibility
+                f = if (lightBackground) f or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR else f and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+                if (android.os.Build.VERSION.SDK_INT >= 26) {
+                    f = if (lightBackground) f or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else f and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+                }
+                window.decorView.systemUiVisibility = f
+            }
+        }
+
         /** Saves a text file into the public Downloads folder; returns a message for the toast. */
         @JavascriptInterface
         fun saveFile(name: String, text: String, mime: String): String {

@@ -57,7 +57,7 @@ export const isOffline = () => offline;
 export async function ping() {
   try { const r = await fetch('/api/ping', { cache: 'no-store' }); return r.ok; } catch (e) { return false; }
 }
-export const OFFLINE_MSG = 'Нет связи с «Ритмом». Закройте приложение полностью (⌘Q / крестик) и откройте снова — данные сохранены на устройстве';
+export const OFFLINE_MSG = window.RitmAndroid ? 'Нет связи с «Ритмом». Смахните приложение из списка недавних и откройте снова — данные сохранены на планшете' : 'Нет связи с «Ритмом». Закройте приложение полностью (⌘Q / крестик) и откройте снова — данные сохранены на устройстве';
 export async function ensureOnline() {
   if (await ping()) { if (offline) await reconnect(); return true; }
   if (!offline) { offline = true; emit(); }

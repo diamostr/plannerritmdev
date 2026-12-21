@@ -73,7 +73,7 @@ export default {
               <td class="text-right">${sparkline(trend, COLOR_HEX[h.color])}</td>
               <td class="text-right whitespace-nowrap"><button class="icon-btn !w-7 !h-7 ${h.remind?.mode ? '!text-primary' : 'opacity-0 group-hover:opacity-100'}" data-act="habit-edit" data-id="${h.id}" title="Напоминание">${ic(h.remind?.mode ? 'notifications_active' : 'notification_add', 'text-[18px]', !!h.remind?.mode)}</button><button class="icon-btn !w-7 !h-7 opacity-0 group-hover:opacity-100" data-act="habit-menu" data-id="${h.id}">${ic('more_vert', 'text-[18px]')}</button></td></tr>`;
           }).join('')}</tbody></table>
-          <div class="text-[11px] text-muted mt-3">Клик по кружку — отметить. Для привычек с целью (например, 8 стаканов) клик добавляет +1, правый клик — убавляет.</div>`
+          <div class="text-[11px] text-muted mt-3">${window.RitmAndroid ? 'Нажмите на кружок — отметить. Для привычек с целью (например, 8 стаканов) нажатие добавляет +1, долгое нажатие — убавляет.' : 'Клик по кружку — отметить. Для привычек с целью (например, 8 стаканов) клик добавляет +1, правый клик — убавляет.'}</div>`
         : `<div class="py-12 text-center text-muted flex flex-col items-center gap-3">${ic('autorenew', 'text-[40px] text-sage')}Добавьте первую привычку<button class="btn-primary" data-act="habit-new">${ic('add', 'text-[18px]')}Новая привычка</button></div>`}
         </div>
         ${heatmap()}

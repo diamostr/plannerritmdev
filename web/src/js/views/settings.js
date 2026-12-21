@@ -16,7 +16,7 @@ export default {
     const counts = { tasks: S.all('tasks').length, events: S.all('events').length, journal: S.all('journal').length, habits: S.all('habits').length };
     const row = (label, ctrl, hint = '') => `<div class="flex items-center justify-between gap-6 py-4 border-b border-line last:border-0"><div><div class="text-body">${label}</div>${hint ? `<div class="text-label text-muted">${hint}</div>` : ''}</div><div class="shrink-0">${ctrl}</div></div>`;
     const sec = (id, icon, title, sub, extra = '') => `<div class="flex items-start gap-3 mb-3" id="set-${id}"><span class="w-10 h-10 rounded-md bg-primary-c text-on-primary-c flex items-center justify-center shrink-0">${ic(icon, 'text-[22px]', true)}</span><div class="flex-1 min-w-0"><div class="flex items-center gap-2"><h3 class="h-title">${title}</h3>${extra}</div><div class="text-sm2 text-muted">${sub}</div></div></div>`;
-    const NAV = [['look', 'palette', 'Внешний вид'], ['general', 'tune', 'Общее'], ['cal', 'calendar_month', 'Календарь'], ['ai', 'auto_awesome', 'ИИ'], ['proj', 'folder', 'Проекты'], ['data', 'database', 'Данные'], ['upd', 'system_update', 'Обновления'], ['keys', 'keyboard', 'Клавиши']];
+    const NAV = [['look', 'palette', 'Внешний вид'], ['general', 'tune', 'Общее'], ['cal', 'calendar_month', 'Календарь'], ['ai', 'auto_awesome', 'ИИ'], ['proj', 'folder', 'Проекты'], ['data', 'database', 'Данные'], ['upd', 'system_update', 'Обновления'], ...(window.RitmAndroid ? [] : [['keys', 'keyboard', 'Клавиши']])];
     const th = themeOf(s.theme);
     return `<div class="p-6 max-w-[1080px] mx-auto flex gap-8 fade-in">
       <nav class="hidden @4xl:flex flex-col gap-0.5 w-[200px] shrink-0 sticky top-6 self-start">
@@ -54,7 +54,7 @@ export default {
         ${row('Длительность фокуса, мин', `<input type="number" min="5" max="120" class="inp w-28" value="${s.focusMin || 25}" data-change="set-num" data-f="focusMin">`)}
         ${row('Короткий перерыв, мин', `<input type="number" min="1" max="60" class="inp w-28" value="${s.shortMin || 5}" data-change="set-num" data-f="shortMin">`)}
         ${row('Длинный перерыв, мин', `<input type="number" min="5" max="60" class="inp w-28" value="${s.longMin || 15}" data-change="set-num" data-f="longMin">`)}
-        ${isMac ? '' : row('Уведомления Windows', `<button class="btn-ghost" data-act="set-notif">${'Notification' in window && Notification.permission === 'granted' ? ic('check', 'text-[18px] text-primary') + 'Включены' : 'Разрешить'}</button>`, 'Напоминания о событиях и окончании фокуса')}
+        ${isMac || window.RitmAndroid ? '' : row('Уведомления Windows', `<button class="btn-ghost" data-act="set-notif">${'Notification' in window && Notification.permission === 'granted' ? ic('check', 'text-[18px] text-primary') + 'Включены' : 'Разрешить'}</button>`, 'Напоминания о событиях и окончании фокуса')}
       </div>
       <div class="card p-6">${sec('ai', 'auto_awesome', 'Ассистент ИИ', `${esc(AI.providerName())}: чат, резюме дня, итоги недели`, AI.aiReady() ? '<span class="pill t-sage">подключён</span>' : '')}
         <div class="text-sm2 text-muted mb-3">Чат с ассистентом (кнопка ${ic('auto_awesome', 'text-[16px]')} вверху или ${MOD}+J) видит текущий экран. В дневнике он пишет резюме дня, в обзоре — итоги недели.</div>
@@ -125,7 +125,7 @@ export default {
         <div class="text-sm2 text-muted mb-3">Все изменения записываются в базу сразу. Копии: каждые 10 минут, пока вы что-то меняете (последние 48), и одна за каждый день (30 дней). Перед восстановлением текущие данные тоже сохранятся в копию.</div>
         <div class="flex flex-col divide-y divide-line">${backups.map(b => `<div class="flex items-center justify-between py-2 text-sm2"><span class="flex-1">${new Date(b.time * 1000).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} <span class="text-muted">· ${b.name.startsWith('auto-') ? 'автосохранение' : b.name.startsWith('ritm-') ? 'копия за день' : b.name.startsWith('before-') ? 'до восстановления' : esc(b.name.replace('.json', ''))}</span></span><span class="text-muted">${Math.round(b.size / 1024)} КБ</span><button class="btn-text !h-8" data-act="set-restore" data-n="${esc(b.name)}">Восстановить</button></div>`).join('') || '<div class="text-muted py-2">Копий пока нет</div>'}</div></div>` : ''}
       <div class="card p-6">${sec('upd', 'system_update', 'Обновления', 'Новые версии приходят из GitHub Releases')}
-        ${row('Установленная версия', `<span class="font-mono">${UPD.current || '1.9.0'} · ${window.RitmAndroid ? 'Android' : isMac ? 'macOS' : 'Windows'}</span>`)}
+        ${row('Установленная версия', `<span class="font-mono">${UPD.current || '1.9.1'} · ${window.RitmAndroid ? 'Android' : isMac ? 'macOS' : 'Windows'}</span>`)}
         ${row('Репозиторий GitHub', `<input class="inp w-72 font-mono text-[12px]" value="${esc(s.updateRepo || DEFAULT_REPO)}" data-change="set-field" data-f="updateRepo" placeholder="владелец/репозиторий">`, 'Обновления берутся из раздела Releases')}
         ${row('Токен GitHub', `<input type="password" class="inp w-72 font-mono text-[12px]" value="${esc(s.githubToken || '')}" data-change="set-field" data-f="githubToken" placeholder="только для закрытого репозитория">`, 'Нужен, только если репозиторий закрытый: GitHub → Settings → Developer settings → Fine-grained tokens, доступ Contents: Read-only')}
         <div class="pt-4 flex items-center gap-3 flex-wrap">
@@ -135,10 +135,10 @@ export default {
         </div>
         ${UPD.info && UPD.info.newer && UPD.info.notes ? `<div class="mt-3 rounded-md bg-subtle p-3 text-sm2 whitespace-pre-wrap max-h-48 overflow-y-auto">${esc(UPD.info.notes)}</div>` : ''}
       </div>
-      <div class="card p-6 text-sm2">${sec('keys', 'keyboard', 'Горячие клавиши', 'Чтобы не тянуться к мышке')}
+      <div class="kbd-hint card p-6 text-sm2">${sec('keys', 'keyboard', 'Горячие клавиши', 'Чтобы не тянуться к мышке')}
         <div class="grid grid-cols-2 gap-y-2 gap-x-6">${[[`${MOD} + K`, 'Поиск и переходы'], [`${MOD} + J`, 'Ассистент ИИ'], [`${MOD} + плюс / минус`, 'Масштаб интерфейса'], ['N', 'Новая задача'], [`${MOD} + Shift + Пробел`, 'Быстрая запись'], [isMac ? '⌥ + 1…9' : 'Alt + 1…9', 'Переключение разделов'], ['Пробел (в «Фокусе»)', 'Старт / пауза таймера'], ['Esc', 'Закрыть окно или панель'], ['Tab / Enter (майндмап)', 'Новая ветка / соседний узел'], ['Delete (майндмап)', 'Удалить узел']].map(([k, d]) => `<div class="flex items-center gap-3"><span class="font-mono text-[12px] bg-subtle border border-line rounded px-2 py-0.5 whitespace-nowrap">${k}</span><span class="text-muted">${d}</span></div>`).join('')}</div>
       </div>
-      <div class="text-center text-label text-muted pb-4">Ритм · личный планер · версия ${UPD.current || '1.9.0'}</div>
+      <div class="text-center text-label text-muted pb-4">Ритм · личный планер · версия ${UPD.current || '1.9.1'}</div>
     </div></div>`;
   },
 };

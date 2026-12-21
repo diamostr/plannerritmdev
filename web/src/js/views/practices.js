@@ -278,7 +278,7 @@ V.eisen = () => {
   const q = quadrants();
   const p = ui.eisProject && ui.eisProject !== 'all' ? (ui.eisProject === 'none' ? { name: 'Без проекта' } : S.project(ui.eisProject)) : null;
   return `<div class="flex items-center gap-2 mb-4"><button class="btn-ghost !rounded-md !h-9" data-act="pr-eis-project">${ic('folder_open', 'text-[18px]')}${p ? esc(p.name) : 'Все проекты'}${ic('expand_more', 'text-[18px]')}</button>
-    <span class="text-label text-muted">Перетаскивайте карточки между квадратами · ПКМ — меню задачи</span></div>
+    <span class="text-label text-muted">${window.RitmAndroid ? 'Удерживайте и перетаскивайте карточки между квадратами · долгое нажатие — меню задачи' : 'Перетаскивайте карточки между квадратами · ПКМ — меню задачи'}</span></div>
     <div class="grid grid-cols-1 @3xl:grid-cols-2 gap-4">${q.map((list, i) => `<div class="card p-4 flex flex-col min-h-[220px] eis-q" data-q="${i}">
       <div class="flex items-center gap-2 mb-3"><span class="pill t-${QC[i]} font-semibold">${i + 1}. ${QN[i]}</span><span class="text-label text-muted flex-1">${QD[i]}</span><span class="text-label text-muted font-mono">${list.length}</span></div>
       <div class="flex flex-col gap-1.5 overflow-y-auto scroll-thin max-h-[360px]">${list.slice(0, 40).map(t => `<div class="flex items-center gap-2 px-3 py-2 rounded-md border border-line bg-surface hover:border-outline cursor-grab" draggable="true" data-ctx="${t.id}" data-eis="${t.id}">
