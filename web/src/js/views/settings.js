@@ -125,7 +125,7 @@ export default {
         <div class="text-sm2 text-muted mb-3">Все изменения записываются в базу сразу. Копии: каждые 10 минут, пока вы что-то меняете (последние 48), и одна за каждый день (30 дней). Перед восстановлением текущие данные тоже сохранятся в копию.</div>
         <div class="flex flex-col divide-y divide-line">${backups.map(b => `<div class="flex items-center justify-between py-2 text-sm2"><span class="flex-1">${new Date(b.time * 1000).toLocaleString('ru-RU', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} <span class="text-muted">· ${b.name.startsWith('auto-') ? 'автосохранение' : b.name.startsWith('ritm-') ? 'копия за день' : b.name.startsWith('before-') ? 'до восстановления' : esc(b.name.replace('.json', ''))}</span></span><span class="text-muted">${Math.round(b.size / 1024)} КБ</span><button class="btn-text !h-8" data-act="set-restore" data-n="${esc(b.name)}">Восстановить</button></div>`).join('') || '<div class="text-muted py-2">Копий пока нет</div>'}</div></div>` : ''}
       <div class="card p-6">${sec('upd', 'system_update', 'Обновления', 'Новые версии приходят из GitHub Releases')}
-        ${row('Установленная версия', `<span class="font-mono">${UPD.current || '1.8.4'} · ${isMac ? 'macOS' : 'Windows'}</span>`)}
+        ${row('Установленная версия', `<span class="font-mono">${UPD.current || '1.8.5'} · ${isMac ? 'macOS' : 'Windows'}</span>`)}
         ${row('Репозиторий GitHub', `<input class="inp w-72 font-mono text-[12px]" value="${esc(s.updateRepo || DEFAULT_REPO)}" data-change="set-field" data-f="updateRepo" placeholder="владелец/репозиторий">`, 'Обновления берутся из раздела Releases')}
         ${row('Токен GitHub', `<input type="password" class="inp w-72 font-mono text-[12px]" value="${esc(s.githubToken || '')}" data-change="set-field" data-f="githubToken" placeholder="только для закрытого репозитория">`, 'Нужен, только если репозиторий закрытый: GitHub → Settings → Developer settings → Fine-grained tokens, доступ Contents: Read-only')}
         <div class="pt-4 flex items-center gap-3 flex-wrap">
@@ -138,7 +138,7 @@ export default {
       <div class="card p-6 text-sm2">${sec('keys', 'keyboard', 'Горячие клавиши', 'Чтобы не тянуться к мышке')}
         <div class="grid grid-cols-2 gap-y-2 gap-x-6">${[[`${MOD} + K`, 'Поиск и переходы'], [`${MOD} + J`, 'Ассистент ИИ'], [`${MOD} + плюс / минус`, 'Масштаб интерфейса'], ['N', 'Новая задача'], [`${MOD} + Shift + Пробел`, 'Быстрая запись'], [isMac ? '⌥ + 1…9' : 'Alt + 1…9', 'Переключение разделов'], ['Пробел (в «Фокусе»)', 'Старт / пауза таймера'], ['Esc', 'Закрыть окно или панель'], ['Tab / Enter (майндмап)', 'Новая ветка / соседний узел'], ['Delete (майндмап)', 'Удалить узел']].map(([k, d]) => `<div class="flex items-center gap-3"><span class="font-mono text-[12px] bg-subtle border border-line rounded px-2 py-0.5 whitespace-nowrap">${k}</span><span class="text-muted">${d}</span></div>`).join('')}</div>
       </div>
-      <div class="text-center text-label text-muted pb-4">Ритм · личный планер · версия ${UPD.current || '1.8.4'}</div>
+      <div class="text-center text-label text-muted pb-4">Ритм · личный планер · версия ${UPD.current || '1.8.5'}</div>
     </div></div>`;
   },
 };
@@ -218,13 +218,28 @@ act('set-import', async (el) => {
   } catch (e) { toast('Не удалось прочитать файл резервной копии'); }
 });
 act('set-wipe', async () => {
-  if (!(await confirmBox('Удалить все задачи, события, привычки, цели, дневник и карты? Перед очисткой будет сохранена резервная копия.', 'Очистить всё'))) return;
-  const s = S.settings();
-  const keep = { settings: [{ ...s }], projects: S.projects() };
-  const r = await fetch('/api/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(keep) });
-  if (r.ok) { await S.load({ fresh: true }); S.emit(); toast('Готово. Чистый лист 🌿'); }
+  if (!(await confirmBox('Удалить все задачи, проекты, события, привычки, цели, дневник и карты? Перед очисткой будет сохранена резервная копия.', 'Очистить всё'))) return;
+  const keep = { settings: [{ ...S.settings() }] }; // остаются только настройки (тема, имя и т.п.)
+  try {
+    const r = await fetch('/api/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(keep) });
+    if (!r.ok) throw new Error('import ' + r.status);
+    // проверяем, что на сервере и правда пусто; что осталось — удаляем по одной записи
+    let left = 0;
+    for (let pass = 0; pass < 2; pass++) {
+      const st = await (await fetch('/api/state')).json();
+      left = 0;
+      for (const [c, arr] of Object.entries(st.collections || {})) {
+        if (c === 'settings') continue;
+        for (const o of arr) { left++; if (pass === 0) await fetch(`/api/c/${c}/${encodeURIComponent(o.id)}`, { method: 'DELETE' }); }
+      }
+      if (!left) break;
+    }
+    if (left) throw new Error('осталось записей: ' + left);
+    await S.load({ fresh: true }); S.emit();
+    toast('Готово. Чистый лист 🌿');
+    setTimeout(() => location.reload(), 500); // свежий старт: никаких остатков в памяти окна
+  } catch (e) { toast('Не удалось очистить всё: ' + (e.message || e)); }
 });
-
 
 // ---------- палитра «Жидкого стекла» ----------
 function glassPalette(s) {

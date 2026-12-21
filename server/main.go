@@ -23,7 +23,7 @@ import (
 var distFS embed.FS
 
 const port = 17321
-const appVersion = "1.8.4"
+const appVersion = "1.8.5"
 
 var quitCh = make(chan struct{}, 1)
 
