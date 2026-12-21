@@ -110,7 +110,7 @@ function topbar(r) {
   const unread = notifications().filter(n => !n.read).length;
   const titles = { tasks: 'Задачи', habits: ui.habitsTitle || 'Привычки и цели' };
   return `<header class="@container h-16 shrink-0 flex items-center justify-between gap-3 px-6 border-b border-line bg-surface/80 backdrop-blur sticky top-0 z-20">
-    <div class="flex items-baseline gap-4 min-w-0"><h1 class="text-h1 truncate">${titles[r] || ROUTES[r].name}</h1><span class="text-sm2 text-muted whitespace-nowrap hidden @3xl:inline">${fmtLong(today())}</span>${S.isOffline() ? `<span class="pill t-peach" title="Изменения сохраняются на этом устройстве и запишутся в базу, когда связь вернётся. Если не возвращается — закройте и откройте «Ритм»">${ic('cloud_off', 'text-[14px]')}нет связи — изменения сохраняются на устройстве</span>` : ''}</div>
+    <div class="flex items-baseline gap-4 min-w-0"><h1 class="text-h1 truncate">${titles[r] || ROUTES[r].name}</h1><span class="text-sm2 text-muted whitespace-nowrap hidden @3xl:inline">${fmtLong(today())}</span>${S.isOffline() ? `<button class="pill t-peach" data-act="retry-conn" title="Изменения сохраняются на этом устройстве и запишутся, когда связь вернётся. Нажмите, чтобы переподключиться. Если не получается — закройте «Ритм» полностью (⌘Q) и откройте снова">${ic('cloud_off', 'text-[14px]')}нет связи — нажмите, чтобы переподключиться</button>` : ''}</div>
     <div class="flex items-center gap-2">
       ${timer.T.running && r !== 'focus' ? `<a data-go="focus" class="pill t-sage !py-1.5 !px-3 font-mono">${ic('timer', 'text-[16px]')}<span data-timer>${timer.fmt(timer.left())}</span></a>` : ''}
       <button class="btn-primary !h-10 !px-4 @3xl:!px-5" data-act="create-menu">${ic('add', 'text-[20px]')}<span class="hidden @3xl:inline">Создать</span></button>
@@ -193,6 +193,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 act('theme-menu', (el) => menu(el, THEMES.map(t => ({ icon: t.icon, label: t.name, check: (S.settings().theme || 'light') === t.id, onClick: () => actions.theme({ dataset: { v: t.id } }) })), { align: 'right' }));
+act('retry-conn', async () => { const ok = await S.reconnect(); toast(ok ? 'Связь восстановлена ✓' : S.OFFLINE_MSG, { ms: ok ? 3000 : 9000 }); });
 act('sidebar-toggle', () => setUI({ sidebarMini: !ui.sidebarMini }));
 act('projects-fold', () => setUI({ projectsOpen: !ui.projectsOpen }));
 act('buddy', (el) => { const sp = el.querySelector('.speech'); if (sp) sp.textContent = KAWAII_LINES[Math.floor(Math.random() * KAWAII_LINES.length)]; el.querySelector('svg')?.classList.remove('buddy-jump'); void el.offsetWidth; el.querySelector('svg')?.classList.add('buddy-jump'); });
@@ -333,7 +334,7 @@ function checkReminders() {
   setInterval(() => { checkReminders(); checkHabitReminders(); }, 30000); checkReminders(); setTimeout(checkHabitReminders, 5000);
   let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(render, 150); });
   // heartbeat keeps the local server alive while the window is open
-  const ping = () => fetch('/api/ping').catch(() => { });
+  const ping = () => S.ensureOnline();
   setInterval(ping, 20000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); });
   window.addEventListener('focus', ping);

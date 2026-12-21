@@ -9,6 +9,8 @@ const token = () => (S.settings().githubToken || '').trim();
 
 fetch('/api/ping').then(r => r.json()).then(j => { UPD.current = j.version || ''; }).catch(() => { });
 
+const netErr = (e) => /load failed|failed to fetch|networkerror/i.test(e.message || '') ? 'Нет связи с «Ритмом»: закройте приложение полностью (⌘Q) и откройте снова' : (e.message || String(e));
+
 export async function checkUpdate(manual, startup) {
   if (!repo()) return;
   if (!manual && !startup) { const last = +localStorage.getItem('ritm-upd-at') || 0; if (Date.now() - last < 6 * 3600000) return; }
@@ -23,7 +25,7 @@ export async function checkUpdate(manual, startup) {
       localStorage.setItem('ritm-upd-told', j.latest);
       toast(`Доступна новая версия ${j.latest}`, { action: { label: 'Обновить', fn: () => goSettings('upd') }, ms: 12000 });
     }
-  } catch (e) { if (manual) UPD.error = e.message; }
+  } catch (e) { if (manual) UPD.error = netErr(e); }
   UPD.busy = ''; S.emit();
 }
 
@@ -41,7 +43,7 @@ export async function installUpdate() {
       if (Date.now() - t0 < 60000) setTimeout(wait, 1500); else { UPD.busy = ''; UPD.error = 'Перезапустите приложение вручную'; S.emit(); }
     };
     setTimeout(wait, 2500);
-  } catch (e) { UPD.busy = ''; UPD.error = e.message; S.emit(); }
+  } catch (e) { UPD.busy = ''; UPD.error = netErr(e); S.emit(); }
 }
 
 export const updateAvailable = () => !!(UPD.info && UPD.info.newer && UPD.info.asset);

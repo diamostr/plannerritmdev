@@ -53,6 +53,28 @@ window.addEventListener('beforeunload', () => {
   }
 });
 export const isOffline = () => offline;
+// проверка связи с локальным сервером «Ритма»
+export async function ping() {
+  try { const r = await fetch('/api/ping', { cache: 'no-store' }); return r.ok; } catch (e) { return false; }
+}
+export const OFFLINE_MSG = 'Нет связи с «Ритмом». Закройте приложение полностью (⌘Q / крестик) и откройте снова — данные сохранены на устройстве';
+export async function ensureOnline() {
+  if (await ping()) { if (offline) await reconnect(); return true; }
+  if (!offline) { offline = true; emit(); }
+  return false;
+}
+let reconnecting = false;
+export async function reconnect() {
+  if (reconnecting) return false;
+  reconnecting = true;
+  try {
+    if (!(await ping())) return false;
+    await load(); // не fresh: неотправленные изменения устройства дозальются
+    emit();
+    return !offline;
+  } finally { reconnecting = false; }
+}
+setInterval(() => { if (offline) reconnect(); }, 4000);
 
 export function all(c) { return [...db[c].values()]; }
 export function get(c, id) { return db[c].get(id); }
