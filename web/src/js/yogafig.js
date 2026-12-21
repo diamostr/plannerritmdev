@@ -21,26 +21,26 @@ const POSES = {
     F({ s: [106, 66], h: 35, ...both([0, 0]), ...legs([0, -90, -90]) })] },
   y_downdog: { f: [
     F({ s: [92, 92], h: 90, ...both([2, 0]), ...legs([0, -90, -90]) }),
-    F({ s: [52, 52], h: 30, ...both([50, 50]), ...legs([-28, -28, 62]) })] },
+    F({ s: [52, 52], h: 30, ...both([39, 39]), ...legs([-28, -28, 62]) })] },
   y_child: { f: [
     F({ s: [180, 180], ...both([0, 0]), ...legs([0, -90, -90]) }),
-    F({ s: [100, 85], h: 70, ...both([95, 92]), ...legs([68, -92, -90]) })] },
+    F({ s: [100, 85], h: 70, ...both([81, 80]), ...legs([68, -92, -90]) })] },
   y_warrior1: { f: [F({}),
     F({ s: [180, 180], h: 175, ...both([180, 180]), ln: [66, 0, 90], lf: [-52, -52, 70] })] },
   y_warrior2: { front: 1, f: [F({ ln: [0, 0, 90], lf: [0, 0, 90] }),
-    F({ s: [180, 180], an: [90, 90], af: [-90, -90], ln: [58, 0, 90], lf: [-58, -58, -90] })] },
+    F({ s: [180, 180], an: [90, 90], af: [-90, -90], ln: [58, 0, 90], lf: [-41, -41, -90] })] },
   y_triangle: { front: 1, f: [
     F({ an: [90, 90], af: [-90, -90], ln: [38, 38, 90], lf: [-38, -38, -90] }),
     F({ s: [112, 110], h: 120, an: [172, 180], af: [0, 6], ln: [38, 38, 90], lf: [-38, -38, -90] })] },
   y_cobra: { f: [
     F({ s: [92, 90], h: 90, an: [-70, 30], af: [-70, 30], ...legs([-90, -90, -90]) }),
-    F({ s: [112, 150], h: 160, an: [-10, 20], af: [-10, 20], ...legs([-90, -90, -90]) })] },
+    F({ s: [112, 150], h: 160, an: [-52, 38], af: [-52, 38], ...legs([-90, -90, -90]) })] },
   y_locust: { f: [
     F({ s: [90, 90], h: 90, ...both([-90, -90]), ...legs([-90, -90, -90]) }),
     F({ s: [96, 118], h: 130, ...both([-104, -104]), ...legs([-103, -103, -103]) })] },
   y_bridge: { f: [
     F({ s: [90, 90], h: 90, ...both([-92, -92]), ...legs([-122, 4, 90]) }),
-    F({ s: [64, 56], h: 80, ...both([-92, -92]), ...legs([-72, 8, 90]) })] },
+    F({ s: [65, 25], h: 48, ...both([-79, -76]), ...legs([-72, 8, 90]) })] },
   y_pigeon: { f: [
     F({ s: [176, 172], h: 172, ...both([4, 4]), ln: [75, -95, -95], lf: [-90, -90, -90] }),
     F({ s: [108, 80], h: 75, ...both([90, 90]), ln: [75, -95, -95], lf: [-90, -90, -90] })] },
@@ -62,7 +62,7 @@ const POSES = {
   y_chair: { f: [F({}),
     F({ s: [158, 164], h: 168, ...both([150, 160]), ln: [72, -12, 90], lf: [72, -12, 90] })] },
   y_tree: { front: 1, f: [F({}),
-    F({ s: [180, 180], an: [160, 188], af: [-160, -188], ln: [0, 0, 90], lf: [-70, 136, 90] })] },
+    F({ s: [180, 180], an: [155, 191], af: [-155, -191], ln: [0, 0, 90], lf: [-70, 136, 90] })] },
   y_legswall: { wall: 1, f: [
     F({ s: [90, 90], h: 90, ...both([-95, -95]), ...legs([-122, 4, 90]) }),
     F({ s: [90, 90], h: 90, ...both([-60, -60]), ...legs([180, 180, 90]) })] },
@@ -93,8 +93,8 @@ const POSES = {
     F({ ...both([180, 180]) }),
     F({ s: [96, 68], h: 30, ...both([6, 6]) }),
     F({ s: [112, 112], h: 108, ...both([0, 0]), ...legs([-68, -68, -20]) }),
-    F({ s: [112, 150], h: 160, an: [-10, 20], af: [-10, 20], ...legs([-90, -90, -90]) }),
-    F({ s: [52, 52], h: 30, ...both([50, 50]), ...legs([-28, -28, 62]) }),
+    F({ s: [112, 150], h: 160, an: [-52, 38], af: [-52, 38], ...legs([-90, -90, -90]) }),
+    F({ s: [52, 52], h: 30, ...both([39, 39]), ...legs([-28, -28, 62]) }),
     F({ ...both([180, 180]) })] },
   y_eagle: { f: [F({}),
     F({ s: [168, 172], h: 175, an: [95, 168], af: [88, 160], ln: [34, -16, 90], lf: [78, -105, -100] })] },
@@ -131,22 +131,30 @@ function mix(a, b, t) {
 // у большинства поз два крайних кадра: добавляем средний, чтобы получилось 3 контрольных точки
 for (const P of Object.values(POSES)) if (P.f.length === 2 && P.c && P.c.length === 3) P.f = [P.f[0], mix(P.f[0], P.f[1], .5), P.f[1]];
 function pts(m) { return [...m.spine, m.head, ...m.an, ...m.af, ...m.ln, ...m.lf]; }
-function bbox(m) {
-  const P = pts(m); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-  for (const p of P) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
-  return { x0: x0 - 8, x1: x1 + 8, y0: y0 - 10, y1: y1 + 4 };
-}
-// масштаб и сдвиг по горизонтали считаем один раз на позу, чтобы фигура не дрожала
-const FIT = {};
-function fit(id) {
-  if (FIT[id]) return FIT[id];
-  const P = POSES[id]; let cx = 0, maxW = 0, maxH = 0;
-  P.f.forEach(fr => { const b = bbox(fk(fr, P.front, P.top)); cx += (b.x0 + b.x1) / 2; maxW = Math.max(maxW, b.x1 - b.x0); maxH = Math.max(maxH, b.y1 - b.y0); });
-  return FIT[id] = { cx: cx / P.f.length, s: Math.min(1.7, 196 / maxW, 134 / maxH) };
-}
+const FIT = new Map();
+const W = 220, H = 170, GROUND = 149;
 
-const W = 220, H = 170, GROUND = 150;
-const path = (p) => 'M' + p.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L');
+// Include the entire animated sweep, not just the keyframes. A single camera
+// per pose prevents the view from jumping and leaves room for hair and hands.
+function fit(id) {
+  if (FIT.has(id)) return FIT.get(id);
+  const P = POSES[id];
+  let left = Infinity, right = -Infinity, height = 0;
+  P.f.forEach((a, i) => {
+    const b = P.f[(i + 1) % P.f.length];
+    for (let step = 0; step <= 12; step++) {
+      const fr = mix(a, b, step / 12);
+      const points = pts(fk(fr, P.front, P.top));
+      const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+      left = Math.min(left, ...xs);
+      right = Math.max(right, ...xs);
+      height = Math.max(height, Math.max(...ys) - Math.min(...ys));
+    }
+  });
+  const camera = { cx: (left + right) / 2, s: Math.min(1.72, 177 / Math.max(1, right - left), 119 / Math.max(1, height)) };
+  FIT.set(id, camera);
+  return camera;
+}
 
 const HOLD = 2.0, TW = 0.4;
 // слайдшоу: каждая контрольная точка держится HOLD секунд, между ними короткий плавный переход
@@ -158,62 +166,73 @@ function frameAt(id, tsec) {
 
 const SUPINE = new Set(['y_bridge', 'y_legswall', 'y_savasana', 'y_happybaby', 'y_suptwist', 'y_hamstring']);
 const f1 = (n) => n.toFixed(1);
-// ограниченная «кость»: усечённый конус с круглыми концами
-function bone(p, q, w0, w1, cls, extra = '') {
-  const dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
-  const a = [p[0] + nx * w0 / 2, p[1] + ny * w0 / 2], b = [p[0] - nx * w0 / 2, p[1] - ny * w0 / 2];
-  const c = [q[0] - nx * w1 / 2, q[1] - ny * w1 / 2], d = [q[0] + nx * w1 / 2, q[1] + ny * w1 / 2];
-  return `<path d="M${f1(a[0])} ${f1(a[1])}L${f1(d[0])} ${f1(d[1])}L${f1(c[0])} ${f1(c[1])}L${f1(b[0])} ${f1(b[1])}Z" class="${cls}" ${extra}/><circle cx="${f1(p[0])}" cy="${f1(p[1])}" r="${f1(w0 / 2)}" class="${cls}" ${extra}/><circle cx="${f1(q[0])}" cy="${f1(q[1])}" r="${f1(w1 / 2)}" class="${cls}" ${extra}/>`;
-}
-// контур по опорным точкам с переменной шириной (торс, талия)
-function shape(pts, ws, cls) {
-  const L = [], R = [];
-  pts.forEach((p, i) => {
-    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
-    const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = -dy / l, ny = dx / l;
-    L.push([p[0] + nx * ws[i], p[1] + ny * ws[i]]); R.push([p[0] - nx * ws[i], p[1] - ny * ws[i]]);
+const xy = (p) => p.map(f1).join(' ');
+const blend = (a, b, t) => a.map((x, i) => lerp(x, b[i], t));
+const ellipse = (p, rx, ry, cls) => '<ellipse cx="' + f1(p[0]) + '" cy="' + f1(p[1]) + '" rx="' + f1(rx) + '" ry="' + f1(ry) + '" class="' + cls + '"/>';
+const drawn = (d, cls) => '<path d="' + d + '" class="' + cls + '"/>';
+
+// One continuous tapered silhouette per limb: soften the outlines, without
+// drawing separate discs at the joints or changing the underlying movement.
+function silhouette(points, radii, cls) {
+  const sides = [[], []];
+  points.forEach((p, i) => {
+    const a = points[Math.max(0, i - 1)], b = points[Math.min(points.length - 1, i + 1)];
+    let dx = b[0] - a[0], dy = b[1] - a[1];
+    if (Math.hypot(dx, dy) < .1 && i > 0) { dx = p[0] - a[0]; dy = p[1] - a[1]; }
+    const len = Math.hypot(dx, dy) || 1, rx = -dy / len * radii[i], ry = dx / len * radii[i];
+    sides[0].push([p[0] + rx, p[1] + ry]); sides[1].push([p[0] - rx, p[1] - ry]);
   });
-  const all = [...L, ...R.reverse()];
-  return `<path d="M${all.map(q => f1(q[0]) + ' ' + f1(q[1])).join('L')}Z" class="${cls}" stroke-linejoin="round"/>`;
+  const curve = (arr) => {
+    let d = '';
+    for (let i = 1; i < arr.length - 1; i++) {
+      d += 'Q' + xy(arr[i]) + ' ' + xy(blend(arr[i], arr[i + 1], .84));
+    }
+    return d + 'L' + xy(arr.at(-1));
+  };
+  return drawn('M' + xy(sides[0][0]) + curve(sides[0]) + 'L' + xy(sides[1].at(-1)) + curve(sides[1].reverse()) + 'Z', cls);
 }
-const lerp2 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+function sheet(ground, wall, hipX, shadowW) {
+  return '<g aria-hidden="true">' +
+    '<ellipse cx="110" cy="89" rx="56" ry="53" class="yf-halo"/>' +
+    '<path d="M29 119h20m122-64h16m-8-8v16M48 49h8m-4-4v8" class="yf-glint"/>' +
+    '<circle cx="166" cy="113" r="2" class="yf-glint-dot"/>' +
+    (wall ? '<path d="M' + f1(hipX - 5) + ' 27V' + ground + '" class="yf-wall"/>' : '') +
+    ellipse([110, ground + 5], 80, 5, 'yf-mat-shadow') +
+    '<path d="M35 154L185 154L193 148H27Z" class="yf-mat"/>' +
+    '<path d="M35 154h150" class="yf-mat-edge"/>' +
+    ellipse([110, ground + .5], shadowW, 2.1, 'yf-contact') + '</g>';
+}
 
 export function figInner(id, tsec = 1.6) {
   const P = POSES[id]; if (!P) return '';
-  let { fr } = frameAt(id, tsec);
-  const br = Math.sin(tsec * 1.7); // лёгкое «дыхание»
-  fr = { ...fr, s: [fr.s[0], fr.s[1] + br * 1.2] };
-  const m = fk(fr, P.front, P.top), ft = fit(id), sc = ft.s;
-  let low = -1e9; for (const p of pts(m)) low = Math.max(low, p[1]);
-  low += 3;
-  const tr = (p) => [W / 2 + (p[0] - ft.cx) * sc, GROUND + (p[1] - low) * sc];
+  const { fr } = frameAt(id, tsec);
+  const m = fk(fr, P.front, P.top), ft = fit(id), k = ft.s;
+  const points = pts(m), low = Math.max(...points.map(p => p[1]));
+  const tr = (p) => [W / 2 + (p[0] - ft.cx) * k, GROUND - 2 + (p[1] - low) * k];
   const T = (a) => a.map(tr);
-  const spine = T(m.spine), head = tr(m.head), an = T(m.an), af = T(m.af), ln = T(m.ln), lf = T(m.lf);
-  const k = sc, hip = spine[0], mid = spine[1], neck = spine[2];
-  const wall = P.wall ? `<rect x="${f1(hip[0] - 16)}" y="12" width="6" height="${GROUND - 9}" rx="3" class="yf-wall"/>` : '';
-  const ring = P.ring ? `<circle cx="${f1((mid[0] + neck[0]) / 2)}" cy="${f1((mid[1] + neck[1]) / 2)}" r="${f1(18 + (br + 1) * 8)}" class="yf-ring" opacity="${(0.6 - (br + 1) * 0.25).toFixed(2)}"/>` : '';
-  const r = 7.8 * k, rot = 180 - fr.h, flip = SUPINE.has(id) ? -1 : 1;
-  const sh = lerp2(mid, neck, .8);
-  const face = `<g transform="translate(${f1(head[0])} ${f1(head[1])}) rotate(${rot.toFixed(1)}) scale(${flip} 1)">
-      <path d="M${f1(-r * .5)} ${f1(-r * .95)}C${f1(-r * 2.1)} ${f1(-r * 1.2)} ${f1(-r * 2.6)} ${f1(r * .6)} ${f1(-r * 1.7)} ${f1(r * 1.9)}C${f1(-r * 1.6)} ${f1(r * 1.1)} ${f1(-r * 1.1)} ${f1(r * .2)} ${f1(-r * .6)} ${f1(-r * .3)}Z" class="yf-hair"/>
-      <circle cx="${f1(-r * .12)}" cy="${f1(-r * .06)}" r="${f1(r * 1.1)}" class="yf-hair"/>
-      <circle cx="${f1(-r * .3)}" cy="${f1(-r * 1.28)}" r="${f1(r * .5)}" class="yf-hair"/>
-      <ellipse cx="${f1(r * .04)}" cy="${f1(r * .06)}" rx="${f1(r * .92)}" ry="${f1(r)}" class="yf-skin"/>
-      <path d="M${f1(-r * 1.0)} ${f1(-r * .05)}C${f1(-r * 1.0)} ${f1(-r * 1.1)} ${f1(r * .7)} ${f1(-r * 1.15)} ${f1(r * .98)} ${f1(-r * .5)}C${f1(r * .6)} ${f1(-r * .7)} ${f1(r * .1)} ${f1(-r * .35)} ${f1(-r * .5)} ${f1(-r * .12)}Z" class="yf-hair"/>
-      <path d="M${f1(r * .2)} ${f1(r * .0)}q${f1(r * .22)} ${f1(-r * .26)} ${f1(r * .44)} 0" class="yf-face" stroke-width="${f1(1.2 * k)}"/>
-      <path d="M${f1(r * .3)} ${f1(r * .5)}q${f1(r * .18)} ${f1(r * .18)} ${f1(r * .36)} 0" class="yf-face" stroke-width="${f1(1 * k)}"/>
-      <circle cx="${f1(r * .5)}" cy="${f1(r * .3)}" r="${f1(r * .2)}" class="yf-blush"/></g>`;
-  const arm = (a, d) => `${bone(a[0], a[1], 5.4 * k, 4.4 * k, 'yf-skin', d)}${bone(a[1], a[2], 4.4 * k, 3.6 * k, 'yf-skin', d)}<ellipse cx="${f1(a[2][0])}" cy="${f1(a[2][1])}" rx="${f1(3.3 * k)}" ry="${f1(3.6 * k)}" class="yf-skin"/>`;
-  const leg = (l) => `${bone(l[0], l[1], 10 * k, 7.6 * k, 'yf-pants')}${bone(l[1], l[2], 7.6 * k, 5.4 * k, 'yf-pants')}${bone(l[2], l[3], 4.6 * k, 3.4 * k, 'yf-skin')}`;
-  const torso = [hip, mid, sh, neck];
-  return `<rect x="10" y="${GROUND + 3}" width="${W - 20}" height="6" rx="3" class="yf-mat"/>${wall}${ring}
-    <g class="yf-far">${arm(af, '')}${leg(lf)}</g>
-    ${shape(torso, [6.8 * k, 5 * k, 6.4 * k, 2.6 * k], 'yf-skin')}
-    ${shape([lerp2(mid, sh, .0), sh, neck], [5.6 * k, 6.7 * k, 3.4 * k], 'yf-top')}
-    ${shape([hip, lerp2(hip, mid, .55)], [7.9 * k, 6.1 * k], 'yf-pants')}
-    ${leg(ln)}
-    ${bone(neck, head, 3.6 * k, 3.4 * k, 'yf-skin')}${face}
-    ${arm(an, '')}<circle cx="${f1(sh[0])}" cy="${f1(sh[1])}" r="${f1(4.2 * k)}" class="yf-top-f"/>`;
+  const [hip, mid, neck] = T(m.spine), head = tr(m.head), an = T(m.an), af = T(m.af), ln = T(m.ln), lf = T(m.lf);
+  const chest = blend(mid, neck, .73), waist = blend(hip, mid, .47);
+  const width = (rs) => rs.map(r => r * k);
+  const segment = (p, rs, cls) => silhouette(p, width(rs), cls);
+  const arm = (a) => segment(a, [3.8,2.9,2.15], 'yf-skin') + ellipse(a[2],2.45*k,2.75*k,'yf-skin');
+  const foot = (l) => segment(l.slice(2), [2.35,2.1], 'yf-skin') + ellipse(l[3],2.32*k,2.20*k,'yf-skin');
+  const leg = (l) => foot(l) + segment(l.slice(0,3), [6.7,4.65,2.9], 'yf-pants');
+  const side = SUPINE.has(id) ? -1 : 1;
+  const ring = P.ring ? ellipse([chest[0],chest[1]+2],25 + 5 * Math.sin(tsec * 1.7),22 + 5 * Math.sin(tsec * 1.7),'yf-ring') : '';
+  const face = '<g transform="translate(' + xy(head) + ') rotate(' + f1(180 - fr.h) + ') scale(' + (k * side).toFixed(3) + ' ' + k.toFixed(3) + ')">' +
+    '<circle cx="-6.7" cy="-7.7" r="3.7" class="yf-hair"/>' +
+    '<path d="M-5 7C-10 2-10-7-4-8.7C.7-11 7.4-7.6 8.2-2.3L7.6 5Z" class="yf-hair"/>' +
+    '<path d="M-5.5-2.3C-2.8-3.5 2.4-4.4 4.8-6C7-4.4 7.5-1.4 7.4.1L8.7 1.7 7.1 2.8C6.4 6.8 3.7 8-1.2 7.3C-4.5 6.2-6.1 2.6-5.5-2.3Z" class="yf-skin"/>' +
+    '<path d="M-5-5.7q4.5-4.1 9-1.9M3.1-.4q1.2-1 2.3 0M4.4 4.1q1.1.7 2 0" class="yf-face"/>' +
+    '<circle cx="3.4" cy="2.2" r="1.15" class="yf-blush"/></g>';
+  const shadowW = Math.min(76, Math.max(17, Math.abs(ln[3][0] - an[2][0]) * .54));
+  return sheet(GROUND, P.wall, hip[0], shadowW) + ring +
+    '<g class="yf-far">' + leg(lf) + arm(af) + '</g>' +
+    segment([neck,head],[3.5,3.3],'yf-skin') +
+    segment([hip,waist,chest,neck],[7.3,5.35,7.35,3.15],'yf-top') +
+    leg(ln) + segment([hip,waist],[7.6,5.9],'yf-pants') + ellipse(hip,6.3*k,5.7*k,'yf-pants') + face + arm(an) +
+    ellipse(an[0],3.65*k,3.35*k,'yf-top') +
+    drawn('M' + xy(blend(hip,chest,.57)) + 'Q' + xy(blend(mid,chest,.75)) + ' ' + xy(blend(chest,neck,.35)),'yf-seam');
 }
 
 // html фигурки: картинка + подпись шага + точки-индикаторы; шаги переключает общий цикл
@@ -221,7 +240,8 @@ const dots = (n, i) => Array.from({ length: n }, (_, k) => `<i class="${k === i 
 const capHtml = (id, i) => { const P = POSES[id]; return `<span class="yf-step">${i + 1}/${P.f.length}</span><span class="yf-txt">${P.c ? P.c[i] : ''}</span><span class="yf-dots">${dots(P.f.length, i)}</span>`; };
 export function fig(id, cls = '') {
   if (!POSES[id]) return '';
-  return `<figure class="yfw ${cls}"><svg class="yf" data-fig="${id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Поза">${figInner(id, 0.2)}</svg><figcaption class="yf-cap" data-cap="0">${capHtml(id, 0)}</figcaption></figure>`;
+  const i = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? POSES[id].f.length - 1 : 0;
+  return `<figure class="yfw ${cls}"><svg class="yf" data-fig="${id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Поза">${figInner(id, i * (HOLD + TW) + .2)}</svg><figcaption class="yf-cap" data-cap="${i}">${capHtml(id, i)}</figcaption></figure>`;
 }
 
 let raf = 0, last = 0;
@@ -239,6 +259,14 @@ function tick(now) {
     if (cap && cap.dataset.cap !== String(i)) { cap.dataset.cap = String(i); cap.innerHTML = capHtml(id, i); }
   });
 }
-if (typeof window !== 'undefined' && !raf) raf = requestAnimationFrame(tick);
+if (typeof window !== 'undefined' && !raf) {
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const sync = () => {
+    if (motion.matches) { if (raf) cancelAnimationFrame(raf); raf = 0; }
+    else if (!raf) raf = requestAnimationFrame(tick);
+  };
+  motion.addEventListener('change', sync);
+  sync();
+}
 export const FIG_IDS = Object.keys(POSES);
 export { figInner as _inner };
