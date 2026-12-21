@@ -220,8 +220,15 @@ export function figInner(id, tsec = 1.6) {
 const dots = (n, i) => Array.from({ length: n }, (_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
 const capHtml = (id, i) => { const P = POSES[id]; return `<span class="yf-step">${i + 1}/${P.f.length}</span><span class="yf-txt">${P.c ? P.c[i] : ''}</span><span class="yf-dots">${dots(P.f.length, i)}</span>`; };
 export function fig(id, cls = '') {
-  if (!POSES[id]) return '';
-  return `<figure class="yfw ${cls}"><svg class="yf" data-fig="${id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Поза">${figInner(id, 0.2)}</svg><figcaption class="yf-cap" data-cap="0">${capHtml(id, 0)}</figcaption></figure>`;
+  if (!hasFig(id)) return '';
+  const src = new URL('./yoga-art/' + id + '.webp', import.meta.url).href;
+  const phase = POSES[id].f.length - 1;
+  return `<div class="yfw ${cls}">
+    <img class="yf-art" src="${src}" width="480" height="360" alt="" loading="lazy" decoding="async">
+    <details class="yf-motion"><summary>Показать движение</summary>
+      <figure class="yf-demo"><svg class="yf" data-fig="${id}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Движение в позе">${figInner(id, phase * (HOLD + TW) + .2)}</svg><figcaption class="yf-cap" data-cap="${phase}">${capHtml(id, phase)}</figcaption></figure>
+    </details>
+  </div>`;
 }
 
 let raf = 0, last = 0;
@@ -232,13 +239,27 @@ function tick(now) {
   last = now;
   const t = (now - T0) / 1000;
   document.querySelectorAll('svg.yf[data-fig]').forEach(el => {
-    if (!el.getBoundingClientRect().width) return;
-    const id = el.dataset.fig;
-    el.innerHTML = figInner(id, t);
-    const cap = el.nextElementSibling, i = frameAt(id, t).i;
+    if (!el.closest('details[open]') || !el.getBoundingClientRect().width) {
+      delete el.dataset.startedAt;
+      return;
+    }
+    if (!el.dataset.startedAt) el.dataset.startedAt = String(t);
+    const elapsed = t - Number(el.dataset.startedAt), id = el.dataset.fig;
+    el.innerHTML = figInner(id, elapsed);
+    const cap = el.nextElementSibling, i = frameAt(id, elapsed).i;
     if (cap && cap.dataset.cap !== String(i)) { cap.dataset.cap = String(i); cap.innerHTML = capHtml(id, i); }
   });
 }
-if (typeof window !== 'undefined' && !raf) raf = requestAnimationFrame(tick);
+if (typeof window !== 'undefined') {
+  const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const sync = () => {
+    if (media.matches) {
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+    } else if (!raf) raf = requestAnimationFrame(tick);
+  };
+  media.addEventListener('change', sync);
+  sync();
+}
 export const FIG_IDS = Object.keys(POSES);
 export { figInner as _inner };

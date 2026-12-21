@@ -548,7 +548,14 @@ html:not(.aurora):not(.liquid) .dp-card{background:rgb(var(--card))}
 .yf-dots i{width:6px;height:6px;border-radius:50%;background:rgb(var(--line))}
 .yf-dots i.on{background:rgb(var(--primary))}
 
-/* ---------- touch screens (Android tablet app): html.touch is set by js/touch.js ---------- */
+.yf-art{display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;border-radius:16px;border:1px solid rgb(var(--line));background:#fbf3e7}
+.yf-motion>summary{cursor:pointer;color:rgb(var(--muted));font-size:12px;padding:6px 0}
+.yf-motion>summary:focus-visible{outline:2px solid rgb(var(--primary));outline-offset:2px;border-radius:4px}
+.yf-demo{margin:0}
+.yfw{max-width:100%}
+@media(max-width:520px){.yf-wide{margin-left:0}}
+
+ /* ---------- touch screens (Android tablet app): html.touch is set by js/touch.js ---------- */
 .touch{-webkit-tap-highlight-color:transparent}
 .touch .cal-block,.touch [data-node],.touch [draggable=true],.touch .cal-col,.touch [data-act=habit-cell]{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .touch [data-mm-canvas]{touch-action:none}
