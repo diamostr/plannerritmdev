@@ -3,12 +3,14 @@ import { esc, uid, today, COLORS, COLOR_HEX, clamp } from '../util.js';
 import { act, ic, ui, setUI, menu, toast, promptBox, confirmBox, modal, projectOptions, navigate, download } from '../ui.js';
 import { isMac } from '../util.js';
 import * as AI from '../ai.js';
+import { boxBounds, edgePath, fitBoxes } from './mindmap-geometry.js';
 
 let view = { x: 0, y: 0, k: 1 };
 let viewFor = null;
 let selected = null;
 let tool = 'select';
 let editing = null;
+let resizeObserver;
 
 function current() {
   let maps = S.all('mindmaps').sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
@@ -49,16 +51,47 @@ function nodeHtml(m, n) {
   </div>`;
 }
 
-function edgesSvg(m, hid) {
-  return m.nodes.filter(n => n.parent && !hid.has(n.id)).map(n => {
-    const p = nodeById(m, n.parent); if (!p) return '';
-    const c = COLOR_HEX[colorOf(m, n)] || '#7C9A82';
-    const dx = n.x - p.x;
-    const path = Math.abs(dx) > Math.abs(n.y - p.y) * 0.3
-      ? `M${p.x},${p.y} C${p.x + dx * 0.5},${p.y} ${n.x - dx * 0.5},${n.y} ${n.x},${n.y}`
-      : `M${p.x},${p.y} C${p.x},${(p.y + n.y) / 2} ${n.x},${(p.y + n.y) / 2} ${n.x},${n.y}`;
-    return `<path d="${path}" fill="none" stroke="${c}" stroke-width="${depth(m, n) === 1 ? 3 : 2}" stroke-linecap="round" opacity=".85"/>`;
-  }).join('');
+function nodeSizes(root) {
+  return new Map([...root.querySelectorAll('[data-mm-world] [data-node]')].map(el => [
+    el.dataset.node, { w: el.offsetWidth, h: el.offsetHeight,
+      radius: parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0 },
+  ]));
+}
+
+function visibleBoxes(m, sizes) {
+  const hid = hiddenSet(m);
+  return m.nodes.flatMap(n => {
+    if (hid.has(n.id)) return [];
+    const sz = sizes.get(n.id) || { w: Math.max(54, n.text.length * 8 + 34), h: 36, radius: depth(m, n) < 2 ? 18 : 6 };
+    return [{ ...sz, x: n.x, y: n.y, id: n.id, parent: n.parent }];
+  });
+}
+
+function edgesSvg(m, boxes, maskId) {
+  const byId = new Map(boxes.map(b => [b.id, b]));
+  const bounds = boxBounds(boxes);
+  if (!bounds) return '';
+  const { l, t, r, b } = bounds, inset = 8;
+  // Connector endpoints meet their own nodes at the border. The mask additionally
+  // clips paths crossing unrelated cards on dense or manually laid out maps.
+  const rect = (x, y, w, h, extra) =>
+    '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" ' + extra + '/>';
+  const mask = '<defs><mask id="' + maskId + '" maskUnits="userSpaceOnUse" x="' + (l - inset)
+    + '" y="' + (t - inset) + '" width="' + (r - l + 2 * inset) + '" height="' + (b - t + 2 * inset) + '">'
+    + rect(l - inset, t - inset, r - l + 2 * inset, b - t + 2 * inset, 'fill="white"')
+    + boxes.map(n => rect(n.x - n.w / 2, n.y - n.h / 2, n.w, n.h,
+      'fill="black" rx="' + Math.min(n.radius, n.w / 2, n.h / 2) + '"')).join('') + '</mask></defs>';
+  return mask + '<g mask="url(#' + maskId + ')">' + boxes.map(n => {
+    const p = byId.get(n.parent); if (!p) return '';
+    const path = edgePath(p, n); if (!path) return '';
+    const c = COLOR_HEX[colorOf(m, nodeById(m, n.id))] || '#7C9A82';
+    return '<path d="' + path + '" fill="none" stroke="' + c + '" stroke-width="' + (p.parent ? 2 : 3) + '" opacity=".85"/>';
+  }).join('') + '</g>';
+}
+
+function drawEdges(root, m, sizes = nodeSizes(root)) {
+  const svg = root.querySelector('[data-mm-edges]');
+  if (svg) svg.innerHTML = edgesSvg(m, visibleBoxes(m, sizes), 'ritm-mm-edge-mask');
 }
 
 function minimap(m, hid) {
@@ -80,15 +113,16 @@ export default {
     const maps = S.all('mindmaps');
     return `<div class="absolute inset-0 dots-bg overflow-hidden outline-none ${tool === 'hand' ? 'cursor-grab' : ''}" data-mm-canvas tabindex="0">
       <div class="absolute left-0 top-0" data-mm-world style="transform:translate(${view.x}px,${view.y}px) scale(${view.k});transform-origin:0 0">
-        <svg class="absolute overflow-visible" style="left:0;top:0;width:1px;height:1px">${edgesSvg(m, hid)}</svg>
+        <svg data-mm-edges aria-hidden="true" class="absolute overflow-visible pointer-events-none" style="left:0;top:0;width:1px;height:1px"></svg>
         ${m.nodes.filter(n => !hid.has(n.id)).map(n => nodeHtml(m, n)).join('')}
       </div>
     </div>
-    <div class="absolute left-6 top-5 flex items-center gap-2 z-10">
-      <button class="btn-ghost !h-10 !rounded-md shadow-soft" data-act="mm-maps">${ic('account_tree', 'text-[18px]')}${esc(m.title)}${ic('expand_more', 'text-[18px]')}</button>
-      ${(() => { const p = S.project(m.projectId); return p ? `<button class="pill t-${p.color} border b-${p.color} !py-1.5 !px-3 shadow-soft" data-act="mm-project" title="Проект карты">${ic('folder', 'text-[15px]')}${esc(p.name)}</button>` : `<button class="pill bg-card border border-dashed border-line text-muted hover:text-ink !py-1.5 !px-3" data-act="mm-project">${ic('create_new_folder', 'text-[15px]')}Привязать к проекту</button>`; })()}
+    <div data-mm-header class="absolute inset-x-3 sm:inset-x-6 top-5 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="flex flex-wrap items-center gap-2 min-w-0 max-w-full pointer-events-auto">
+      <button class="btn-ghost !h-10 !rounded-md shadow-soft min-w-0 max-w-full" data-act="mm-maps" title="${esc(m.title)}">${ic('account_tree', 'text-[18px]')}<span class="truncate">${esc(m.title)}</span>${ic('expand_more', 'text-[18px]')}</button>
+      ${(() => { const p = S.project(m.projectId); return p ? `<button class="pill t-${p.color} border b-${p.color} !py-1.5 !px-3 shadow-soft min-w-0 max-w-full" data-act="mm-project" title="${esc(p.name)}">${ic('folder', 'text-[15px]')}<span class="truncate">${esc(p.name)}</span></button>` : `<button class="pill bg-card border border-dashed border-line text-muted hover:text-ink !py-1.5 !px-3" data-act="mm-project">${ic('create_new_folder', 'text-[15px]')}Привязать к проекту</button>`; })()}
     </div>
-    <div class="absolute left-1/2 -translate-x-1/2 top-5 z-10 flex items-center gap-1 bg-card border border-line rounded-full shadow-pop px-2 py-1.5">
+    <div class="flex flex-wrap items-center gap-1 max-w-full bg-card border border-line rounded-full shadow-pop px-2 py-1.5 pointer-events-auto">
       <button class="icon-btn ${tool === 'select' ? '!bg-primary-c !text-on-primary-c' : ''}" data-act="mm-tool" data-v="select" title="Выбор (V)">${ic('arrow_selector_tool')}</button>
       <button class="icon-btn ${tool === 'hand' ? '!bg-primary-c !text-on-primary-c' : ''}" data-act="mm-tool" data-v="hand" title="Рука — перемещение холста (H, или зажмите пробел)">${ic('pan_tool')}</button>
       <span class="w-px h-6 bg-line mx-1"></span>
@@ -101,11 +135,12 @@ export default {
       <button class="btn-text !h-8" data-act="mm-layout" title="Разложить по кругу">${ic('hub', 'text-[18px]')}<span class="hidden @6xl:inline">Радиальная</span></button>
       <button class="btn-text !h-8" data-act="mm-layout-tree" title="Дерево слева направо">${ic('account_tree', 'text-[18px]')}<span class="hidden @6xl:inline">Дерево</span></button>
     </div>
-    <div class="absolute right-6 top-5 z-10 flex items-center gap-2">
+    <div class="flex items-center gap-2 pointer-events-auto">
       <button class="btn-primary !h-10" data-act="mm-to-tasks">${ic('task_alt', 'text-[18px]')}<span class="hidden @5xl:inline">Превратить в…</span></button>
       <button class="icon-btn bg-card border border-line !w-10 !h-10" data-act="mm-export" title="Экспорт">${ic('download')}</button>
     </div>
-    <div class="absolute right-6 bottom-6 z-10 flex items-end gap-3">
+    </div>
+    <div data-mm-footer class="absolute right-6 bottom-6 z-10 flex items-end gap-3">
       <div class="flex items-center gap-1 bg-card border border-line rounded-full shadow-soft px-2 py-1">
         <button class="icon-btn !w-8 !h-8" data-act="mm-zoom" data-d="-1">${ic('remove', 'text-[18px]')}</button>
         <span class="text-[12px] font-mono w-12 text-center">${Math.round(view.k * 100)}%</span>
@@ -118,16 +153,27 @@ export default {
   mount(root, first) {
     const m = current();
     const canvas = root.querySelector('[data-mm-canvas]');
-    if (first && !m.view) fit(root, false);
+    resizeObserver?.disconnect();
+    if (first && (!m.view || view.fitted)) fit(root);
     applyView(root);
+    drawEdges(root, m);
     bind(root, canvas, m);
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        if (!canvas.isConnected) return;
+        drawEdges(root, m);
+        if (view.fitted && !editing && !window.__drag) { fit(root); applyView(root); }
+      });
+      [canvas, root.querySelector('[data-mm-header]'), ...root.querySelectorAll('[data-mm-world] [data-node]')]
+        .filter(Boolean).forEach(el => resizeObserver.observe(el));
+    }
     if (editing) {
       const ne = root.querySelector(`[data-node="${editing}"]`), cr = canvas.getBoundingClientRect();
       if (ne) {
         const r = ne.getBoundingClientRect(); let dx = 0, dy = 0;
         if (r.right > cr.right - 40) dx = cr.right - 200 - r.right; if (r.left < cr.left + 40) dx = cr.left + 200 - r.left;
         if (r.bottom > cr.bottom - 40) dy = cr.bottom - 160 - r.bottom; if (r.top < cr.top + 90) dy = cr.top + 160 - r.top;
-        if (dx || dy) { view.x += dx; view.y += dy; applyView(root); persistView(); }
+        if (dx || dy) { view.x += dx; view.y += dy; view.fitted = false; applyView(root); persistView(); }
       }
       const t = root.querySelector(`[data-node="${editing}"] .mm-text`);
       if (t) { t.focus(); const r = document.createRange(); r.selectNodeContents(t); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
@@ -149,18 +195,26 @@ function applyView(root) {
   }
 }
 let saveViewT;
-function persistView() { clearTimeout(saveViewT); saveViewT = setTimeout(() => { const m = current(); m.view = { ...view }; S.put('mindmaps', m, true); }, 600); }
+function persistView() {
+  clearTimeout(saveViewT);
+  const id = viewFor, next = { ...view };
+  saveViewT = setTimeout(() => {
+    const m = S.get('mindmaps', id);
+    if (m) { m.view = next; S.put('mindmaps', m, true); }
+  }, 600);
+}
 
-function fit(root, animate = true) {
-  const m = current(), hid = hiddenSet(m);
-  const vis = m.nodes.filter(n => !hid.has(n.id));
-  const c = (root.querySelector('[data-mm-canvas]') || document.querySelector('[data-mm-canvas]')).getBoundingClientRect();
-  const xs = vis.map(n => n.x), ys = vis.map(n => n.y);
-  const w = Math.max(...xs) - Math.min(...xs) + 360, h = Math.max(...ys) - Math.min(...ys) + 240;
-  view.k = clamp(Math.min(c.width / w, (c.height - 80) / h), 0.3, 1.3);
-  view.x = c.width / 2 - ((Math.max(...xs) + Math.min(...xs)) / 2) * view.k;
-  view.y = c.height / 2 + 20 - ((Math.max(...ys) + Math.min(...ys)) / 2) * view.k;
-  persistView();
+function fit(root) {
+  const m = current();
+  const canvas = root.querySelector('[data-mm-canvas]');
+  if (!canvas?.clientWidth || !canvas.clientHeight) return;
+  const header = root.querySelector('[data-mm-header]'), footer = root.querySelector('[data-mm-footer]');
+  const fitted = fitBoxes(visibleBoxes(m, nodeSizes(root)), {
+    l: 22, r: canvas.clientWidth - 22,
+    t: (header ? header.offsetTop + header.offsetHeight : 64) + 20,
+    b: canvas.clientHeight - (footer ? footer.offsetHeight + 40 : 64),
+  });
+  if (fitted) { view = fitted; persistView(); }
 }
 
 function bind(root, canvas, m) {
@@ -170,11 +224,11 @@ function bind(root, canvas, m) {
     const r = canvas.getBoundingClientRect();
     // Mac trackpad: two fingers move the canvas, pinch zooms; mouse wheel on Windows zooms
     if (e.ctrlKey || e.metaKey || (!isMac && !e.shiftKey && Math.abs(e.deltaY) > 0 && !e.deltaX)) {
-      const k2 = clamp(view.k * (e.ctrlKey && Math.abs(e.deltaY) < 30 ? Math.exp(-e.deltaY * 0.01) : (e.deltaY < 0 ? 1.1 : 1 / 1.1)), 0.2, 2.5);
+      const k2 = clamp(view.k * (e.ctrlKey && Math.abs(e.deltaY) < 30 ? Math.exp(-e.deltaY * 0.01) : (e.deltaY < 0 ? 1.1 : 1 / 1.1)), Math.min(0.2, view.k), 2.5);
       const px = e.clientX - r.left, py = e.clientY - r.top;
       view.x = px - (px - view.x) * (k2 / view.k); view.y = py - (py - view.y) * (k2 / view.k); view.k = k2;
     } else { view.x -= e.deltaX; view.y -= e.deltaY; }
-    applyView(root); persistView();
+    view.fitted = false; applyView(root); persistView();
   }, { passive: false });
 
   canvas.addEventListener('mousedown', e => {
@@ -190,18 +244,20 @@ function bind(root, canvas, m) {
       const sub = []; const walk = (nid) => children(m, nid).forEach(c => { sub.push(c); walk(c.id); }); if (!e.altKey) walk(id);
       const start = [n, ...sub].map(x => [x, x.x, x.y]);
       let moved = false;
+      const sizes = nodeSizes(root);
       window.__drag = true;
       const mv = ev => {
         const dx = (ev.clientX - x0) / view.k, dy = (ev.clientY - y0) / view.k;
         if (!moved && Math.hypot(dx, dy) < 3) return;
         moved = true;
         start.forEach(([x, sx, sy]) => { x.x = Math.round(sx + dx); x.y = Math.round(sy + dy); const el = root.querySelector(`[data-node="${x.id}"]`); if (el) { el.style.left = x.x + 'px'; el.style.top = x.y + 'px'; } });
-        root.querySelector('[data-mm-world] svg').innerHTML = edgesSvg(m, hiddenSet(m));
+        view.fitted = false;
+        drawEdges(root, m, sizes);
       };
       const up = () => {
         window.__drag = false;
         document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up);
-        if (moved) S.put('mindmaps', m); else { selected = id; markSel(root); }
+        if (moved) { S.put('mindmaps', m); persistView(); } else { selected = id; markSel(root); }
       };
       document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
       return;
@@ -209,7 +265,7 @@ function bind(root, canvas, m) {
     // pan
     const vx = view.x, vy = view.y; let moved = false;
     canvas.style.cursor = 'grabbing';
-    const mv = ev => { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 3) moved = true; view.x = vx + ev.clientX - x0; view.y = vy + ev.clientY - y0; applyView(root); };
+    const mv = ev => { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 3) moved = true; view.x = vx + ev.clientX - x0; view.y = vy + ev.clientY - y0; if (moved) view.fitted = false; applyView(root); };
     const up = () => { canvas.style.cursor = ''; document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); persistView(); if (!moved && selected) { selected = null; markSel(root); } };
     document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
   });
@@ -423,9 +479,9 @@ function convert(m, ids, projectId = '') {
 act('mm-tool', (el) => { tool = el.dataset.v; S.emit(); });
 act('mm-zoom', (el) => {
   const c = document.querySelector('[data-mm-canvas]').getBoundingClientRect();
-  const k2 = clamp(view.k * (+el.dataset.d > 0 ? 1.2 : 1 / 1.2), 0.2, 2.5);
+  const k2 = clamp(view.k * (+el.dataset.d > 0 ? 1.2 : 1 / 1.2), Math.min(0.2, view.k), 2.5);
   view.x = c.width / 2 - (c.width / 2 - view.x) * (k2 / view.k); view.y = c.height / 2 - (c.height / 2 - view.y) * (k2 / view.k); view.k = k2;
-  applyView(document); persistView();
+  view.fitted = false; applyView(document); persistView();
 });
 act('mm-fit', () => { fit(document); applyView(document); });
 act('mm-add-child', () => { const m = current(); addChild(m, selected || m.nodes.find(n => !n.parent).id); });
@@ -448,15 +504,23 @@ act('mm-layout', () => {
 });
 act('mm-layout-tree', () => {
   const m = current(), root = m.nodes.find(n => !n.parent);
+  const sizes = nodeSizes(document), widths = [];
+  for (const n of m.nodes) {
+    const d = depth(m, n), w = sizes.get(n.id)?.w || Math.max(54, n.text.length * 8 + 34);
+    widths[d] = Math.max(widths[d] || 0, w);
+  }
+  const columns = widths.map((w, i) => widths.slice(0, i).reduce((x, v) => x + v + 72, 0) + w / 2);
+  const row = Math.max(64, ...[...sizes.values()].map(sz => sz.h + 24));
   let y = 0;
-  const leafCount = (id) => { const k = children(m, id); return k.length ? k.reduce((s, c) => s + leafCount(c.id), 0) : 1; };
-  const place = (id, x) => {
-    const kids = children(m, id);
-    if (!kids.length) { const n = nodeById(m, id); n.x = x; n.y = y; y += 64; return n.y; }
-    const ys = kids.map(c => place(c.id, x + 260));
-    const n = nodeById(m, id); n.x = x; n.y = Math.round((ys[0] + ys[ys.length - 1]) / 2); return n.y;
+  const place = (node, level) => {
+    node.x = Math.round(columns[level]);
+    const kids = node.collapsed ? [] : children(m, node.id);
+    if (!kids.length) { node.y = y; y += row; return node.y; }
+    const ys = kids.map(c => place(c, level + 1));
+    node.y = Math.round((ys[0] + ys[ys.length - 1]) / 2);
+    return node.y;
   };
-  place(root.id, 0);
+  place(root, 0);
   S.put('mindmaps', m); setTimeout(() => { fit(document); applyView(document); }, 30);
 });
 act('mm-to-tasks', () => {
@@ -513,7 +577,7 @@ act('mm-export', (el) => {
       const hid = hiddenSet(m), vis = m.nodes.filter(n => !hid.has(n.id));
       const xs = vis.map(n => n.x), ys = vis.map(n => n.y), minX = Math.min(...xs) - 150, minY = Math.min(...ys) - 60, W = Math.max(...xs) - minX + 150, H = Math.max(...ys) - minY + 60;
       const nodes = vis.map(n => `<g><rect x="${n.x - n.text.length * 4.5 - 16}" y="${n.y - 16}" width="${n.text.length * 9 + 32}" height="32" rx="16" fill="${n.parent ? '#fff' : '#49654F'}" stroke="${COLOR_HEX[colorOf(m, n)] || '#49654F'}" stroke-width="2"/><text x="${n.x}" y="${n.y + 5}" text-anchor="middle" font-family="Manrope,Arial" font-size="14" fill="${n.parent ? '#2B2B2E' : '#fff'}">${esc((n.emoji ? n.emoji + ' ' : '') + n.text)}</text></g>`).join('');
-      dl(m.title + '.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${W} ${H}" width="${W}" height="${H}"><rect x="${minX}" y="${minY}" width="${W}" height="${H}" fill="#FAF8F5"/>${edgesSvg(m, hid)}${nodes}</svg>`, 'image/svg+xml');
+      dl(m.title + '.svg', `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${minX} ${minY} ${W} ${H}" width="${W}" height="${H}"><rect x="${minX}" y="${minY}" width="${W}" height="${H}" fill="#FAF8F5"/>${edgesSvg(m, visibleBoxes(m, new Map(vis.map(n => [n.id, { w: n.text.length * 9 + 32, h: 32, radius: 16 }]))), 'ritm-mm-export-mask')}${nodes}</svg>`, 'image/svg+xml');
     } },
   ], { align: 'right' });
 });
