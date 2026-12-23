@@ -6,6 +6,7 @@ import * as AI from './ai.js';
 import { bunny } from './mascot.js';
 import { avatar, refresh as refreshProfile } from './profile.js';
 import { THEMES, themeOf, applyGlass } from './themes.js';
+import { applyAnimationPhase } from './animation-theme.js';
 import { isTouch } from './touch.js';
 import { checkHabitReminders } from './reminders.js';
 import { checkUpdate, updBadge } from './update.js';
@@ -42,7 +43,8 @@ const route = () => { const r = (location.hash.replace(/^#\/?/, '') || 'today').
 function applyTheme() {
   const t = S.settings().theme || 'light';
   THEMES.forEach(x => { if (x.id !== 'light') document.documentElement.classList.toggle(x.id, t === x.id); });
-  if (t === 'aurora') document.documentElement.classList.add('dark');
+  if (t === 'aurora' || t === 'animation') document.documentElement.classList.add('dark');
+  applyAnimationPhase(document.documentElement, t, S.settings().animationMode);
   applyGlass(t, S.settings().glassHue);
   try { localStorage.setItem('ritm-theme', t); } catch (e) { }
   setTimeout(syncBars, 60);
@@ -368,11 +370,13 @@ function checkReminders() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); });
   window.addEventListener('focus', ping);
   // refresh views that depend on the clock (current-time line, greeting)
+  window.addEventListener('focus', () => { if (applyAnimationPhase(document.documentElement, S.settings().theme, S.settings().animationMode)) S.emit(); });
   let lastDay = today();
   setInterval(() => {
     const changedDay = today() !== lastDay; lastDay = today();
     if (hasModal() || document.querySelector('[data-rem]')) return;
-    if (changedDay || ['today', 'calendar'].includes(route())) S.emit();
+    const phaseChanged = applyAnimationPhase(document.documentElement, S.settings().theme, S.settings().animationMode);
+    if (phaseChanged || changedDay || ['today', 'calendar'].includes(route())) S.emit();
   }, 60000);
   if ('Notification' in window && Notification.permission === 'default') setTimeout(() => Notification.requestPermission(), 4000);
 })();

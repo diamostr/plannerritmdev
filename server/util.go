@@ -12,4 +12,4 @@ func fnvHash(s string) string {
 }
 
 // themes whose window chrome should be dark
-func isDarkTheme(t string) bool { return t == "dark" || t == "aurora" }
+func isDarkTheme(t string) bool { return t == "dark" || t == "aurora" || t == "animation" }

@@ -2,6 +2,7 @@ import * as S from '../store.js';
 import { esc, uid, today, fmtShort, fmtDay, addDays, parseD, diffDays, MONTHS_S, plural, fmtDur, COLORS } from '../util.js';
 import { act, ic, ui, setUI, projPill, prioFlag, dueLabel, taskModal, deleteTask, menu, toast, promptBox, confirmBox, navigate, projectOptions } from '../ui.js';
 import * as timer from '../timer.js';
+import { voiceNotePlayer } from '../voice-note.js';
 
 let query = '';
 
@@ -147,6 +148,7 @@ function detail(t) {
         ${t.scheduled ? `<div class="flex items-center gap-2"><span class="pill t-sky !py-1">${ic('event', 'text-[14px]')}${fmtDay(t.scheduled.date)}, ${t.scheduled.start} · ${fmtDur(t.scheduled.duration || 30)}</span><button class="text-label text-muted hover:text-danger" data-act="task-unschedule" data-id="${t.id}">убрать</button></div>`
       : `<div class="flex gap-2"><input type="date" class="inp !py-1.5" value="${t.due || today()}" data-sched-date><input type="time" class="inp !py-1.5" value="10:00" data-sched-time><button class="btn-ghost !h-9 !rounded-md" data-act="task-schedule" data-id="${t.id}">Запланировать</button></div>`}</div>
       <div><span class="lbl">Теги</span><div class="flex flex-wrap gap-1.5 items-center">${(t.tags || []).map((x, i) => `<span class="pill t-gray">${esc(x)}<button class="hover:text-danger" data-act="tag-del" data-id="${t.id}" data-i="${i}">${ic('close', 'text-[12px]')}</button></span>`).join('')}<button class="pill border border-dashed border-line text-muted hover:text-ink" data-act="tag-add" data-id="${t.id}">+ Тег</button></div></div>
+      ${voiceNotePlayer(t)}
       <div><span class="lbl">Описание</span><textarea rows="4" class="inp" placeholder="Подробности, ссылки, мысли…" data-input="task-desc" data-id="${t.id}">${esc(t.description || '')}</textarea></div>
       <div>
         <div class="flex items-center justify-between mb-2"><span class="text-title">Подзадачи</span><span class="text-label text-muted font-mono">${sub.filter(s => s.done).length}/${sub.length}</span></div>

@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"net"
 	"net/http"
 	"net/url"
 	"os/exec"
@@ -27,6 +28,30 @@ func openURL(u string) error {
 }
 
 func openHandlers(mux *http.ServeMux) {
+	// The native window may not support microphone capture. Only a fixed local
+	// address is opened, never a URL supplied by the page or external service.
+	mux.HandleFunc("/api/open-voice", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method", 405)
+			return
+		}
+		addr, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
+		if !ok {
+			http.Error(w, "local address", 400)
+			return
+		}
+		host, port, err := net.SplitHostPort(addr.String())
+		if err != nil || net.ParseIP(host) == nil || !net.ParseIP(host).IsLoopback() {
+			http.Error(w, "local address", 400)
+			return
+		}
+		if err := openURL("http://" + net.JoinHostPort(host, port) + "/#today"); err != nil {
+			http.Error(w, "open browser", 500)
+			return
+		}
+		writeJSON(w, map[string]any{"ok": true})
+	})
+
 	mux.HandleFunc("/api/open", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			http.Error(w, "method", 405)

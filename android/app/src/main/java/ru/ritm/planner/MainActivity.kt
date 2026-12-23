@@ -37,6 +37,7 @@ class MainActivity : Activity() {
     private var server: Process? = null
     private var rootView: FrameLayout? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var micRequest: PermissionRequest? = null
     private val base = "http://127.0.0.1:17321/"
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -85,7 +86,26 @@ class MainActivity : Activity() {
                     callback.invoke(origin, false, false)
                 }
             }
-            override fun onPermissionRequest(request: PermissionRequest) { request.deny() }
+            override fun onPermissionRequest(request: PermissionRequest) {
+                val origin = request.origin
+                // Only the local Ritm page and an audio-only explicit request.
+                if (origin.scheme != "http" || origin.host != "127.0.0.1" ||
+                    origin.port != 17321 || request.resources.size != 1 ||
+                    request.resources[0] != PermissionRequest.RESOURCE_AUDIO_CAPTURE) {
+                    request.deny()
+                    return
+                }
+                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                } else {
+                    micRequest?.deny()
+                    micRequest = request
+                    requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 12)
+                }
+            }
+            override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                if (micRequest === request) micRequest = null
+            }
             override fun onShowFileChooser(w: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
                 fileCallback?.onReceiveValue(null)
                 fileCallback = cb
@@ -154,6 +174,18 @@ class MainActivity : Activity() {
         }
     }
 
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode != 12) return
+        val r = micRequest ?: return
+        micRequest = null
+        if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            r.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+        } else {
+            r.deny()
+        }
+    }
+
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode == 7) {
             fileCallback?.onReceiveValue(android.webkit.WebChromeClient.FileChooserParams.parseResult(resultCode, data))
@@ -162,6 +194,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        micRequest?.deny()
+        micRequest = null
         super.onDestroy()
         if (isFinishing) {
             // ask the server to save and quit; it also stops by itself if killed with the app
