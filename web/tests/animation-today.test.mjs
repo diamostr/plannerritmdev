@@ -24,6 +24,15 @@ test('real Today view keeps original themes intact and uses existing store data 
     assert.doesNotMatch(html,/Главные 3|today-mood|Благодарность дня/);assert.match(html,/Задачи на сегодня/);assert.match(html,/Расписание/);
     assert.match(html,/5\/20 стр\./);assert.match(html,/1 из 2 привычек/);assert.match(html,/data-act="water-add"/);assert.match(html,/data-tree-stage="1"/);assert.match(html,/data-tree-stage="0"/);
     assert.match(html,/an-task-grid/);assert.match(html,/an-task-card an-done/);assert.match(html,/an-task-bloom/);assert.match(html,/Цветок получен/);
+    // All reward flowers are in the same garden as the habit trees, rather
+    // than in a second row or duplicated as large illustrations on Today cards.
+    const garden = source => source.match(/<div class="an-garden an-mixed-garden" aria-hidden="true">([\s\S]*?)<\/div>/)?.[1]||'';
+    const plants = source => [...garden(source).matchAll(/<svg class="(an-tree[^"]*|an-plant an-bloom an-task-bloom[^"]*)"/g)].map(m=>m[1].startsWith('an-tree')?'tree':'flower');
+    assert.deepEqual(plants(html),['tree','flower','tree']);
+    assert.doesNotMatch(html,/an-tree-row|an-flower-row|class="an-task-flower"/);
+    assert.equal((html.match(/an-task-bloom/g)||[]).length,1);
+    assert.match(html,/class="an-garden-earned"/);
+    assert.match(html,/Цветок получен · в саду/);
     assert.match(html,/Готово &lt;x&gt;/);assert.doesNotMatch(html,/Готово <x>/);
     assert.match(html,/aria-label="Вернуть задачу: Готово &lt;x&gt;"/);
     assert.match(html,/data-id="task-a" aria-label="Выполнить задачу/);
@@ -34,17 +43,28 @@ test('real Today view keeps original themes intact and uses existing store data 
     const zones = source => [...source.matchAll(/data-task-zone="(open|done)"[^>]*>([\s\S]*?)<\/section>/g)].map(m=>[m[1],m[2]]);
     let [pending,completed]=zones(html);
     assert.equal(pending[0],'open'); assert.match(pending[1],/К выполнению/);assert.match(pending[1],/task-a/);assert.doesNotMatch(pending[1],/task-b|an-task-bloom/);
-    assert.equal(completed[0],'done');assert.match(completed[1],/Выполнено · цветы/);assert.match(completed[1],/task-b|an-task-bloom/);assert.doesNotMatch(completed[1],/task-a/);
+    assert.equal(completed[0],'done');assert.match(completed[1],/Выполнено · цветы/);assert.match(completed[1],/task-b/);assert.match(completed[1],/an-garden-earned/);assert.doesNotMatch(completed[1],/an-task-bloom/);assert.doesNotMatch(completed[1],/task-a/);
     S.db.tasks.get('task-a').status='done';S.db.tasks.get('task-a').doneAt=Date.now();
-    [pending,completed]=zones(view.html());assert.match(pending[1],/Все задачи выполнены/);assert.match(completed[1],/task-a/);
+    [pending,completed]=zones(view.html());assert.match(pending[1],/Все задачи выполнены/);assert.match(completed[1],/task-a/);assert.equal(plants(view.html()).filter(t=>t==='flower').length,2);
     S.db.tasks.get('task-a').status='planned';S.db.tasks.get('task-a').doneAt=null;
+    assert.deepEqual(plants(view.html()),['tree','flower','tree']);
+    // No arbitrary 32-flower truncation. Large daily reward counts and empty
+    // gardens still render every earned flower with no separate flower strip.
+    for(let i=0;i<35;i++)S.db.tasks.set('reward-'+i,{id:'reward-'+i,title:'Готово '+i,due:k,status:'done',doneAt:Date.now()-5000,subtasks:[]});
+    assert.equal(plants(view.html()).filter(t=>t==='flower').length,36);
+    const hA=S.db.habits.get('a'),hB=S.db.habits.get('b');
+    S.db.habits.delete('a');S.db.habits.delete('b');
+    assert.equal(plants(view.html()).length,36);
+    assert.ok(plants(view.html()).every(t=>t==='flower'));
+    S.db.habits.set('a',hA);S.db.habits.set('b',hB);
+    for(let i=0;i<35;i++)S.db.tasks.delete('reward-'+i);
 
     for(const mode of ['morning','day','evening','night']){
       S.db.settings.get('main').animationMode=mode;html=view.html();
       assert.match(html,new RegExp('data-v="'+mode+'" aria-label="[А-Яа-я]+" title="[А-Яа-я]+" aria-pressed="true"'));
     }
     const {default:tasks}=await import('../src/js/views/tasks.js');const {default:habits}=await import('../src/js/views/habits.js');const {ui}=await import('../src/js/ui.js');
-    ui.taskView='list';html=tasks.html();assert.match(html,/an-task-list/);assert.match(html,/an-task-card an-done/);assert.match(html,/data-act="task-open" data-id="task-a"/);assert.match(html,/class="px-6 pb-6 an-task-list an-task-zones"/);assert.match(html,/class="an-task-zone an-task-zone-done"/);
+    ui.taskView='list';html=tasks.html();assert.match(html,/an-task-list/);assert.match(html,/an-task-card an-done/);assert.match(html,/class="an-task-flower"/);assert.match(html,/data-act="task-open" data-id="task-a"/);assert.match(html,/class="px-6 pb-6 an-task-list an-task-zones"/);assert.match(html,/class="an-task-zone an-task-zone-done"/);
     assert.match(habits.html(),/an-habit-track-tree/);
     ui.taskView='kanban';S.db.settings.get('main').columns=[{id:'planned',name:'План',color:'sage'},{id:'done',name:'Готово',color:'lavender'}];assert.match(tasks.html(),/an-kanban-reward/);
     S.db.settings.get('main').theme='aurora';ui.taskView='list';assert.doesNotMatch(tasks.html(),/an-task-list/);assert.doesNotMatch(habits.html(),/an-habit-track-tree/);html=view.html();assert.match(html,/Главные 3/);assert.match(html,/today-mood/);assert.match(html,/Благодарность дня/);assert.doesNotMatch(html,/animation-today/);

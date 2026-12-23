@@ -98,6 +98,40 @@ export function del(c, id, silent) {
   schedule(`${c}/${encodeURIComponent(id)}`, 'DELETE');
   if (!silent) emit();
 }
+// Explicit online conversion uses one server-side transaction. Wait briefly for
+// this event's existing write to be acknowledged; never delete a pending event
+// before it has safely reached the server.
+const convertingEvents = new Set();
+export async function convertEventToTask(id, expectedUpdatedAt, draft) {
+  if (convertingEvents.has(id)) throw new Error('Преобразование уже выполняется.');
+  const original = get('events', id);
+  if (!original || original.repeat || get('tasks', id)) throw new Error('Преобразовать это событие нельзя.');
+  convertingEvents.add(id);
+  try {
+    const key = `events/${encodeURIComponent(id)}`;
+    const deadline = Date.now() + 3000;
+    while (unsent.has(key) && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 80));
+    if (unsent.has(key)) throw new Error('Событие ещё не сохранено. Проверьте связь с «Ритмом» и повторите.');
+    if (!get('events', id) || (get('events', id).updatedAt || 0) !== expectedUpdatedAt || get('events', id).repeat || get('tasks', id))
+      throw new Error('Событие изменилось. Откройте его заново.');
+    const task = { ...draft, id, convertedFromEventId: id, createdAt: original.createdAt || Date.now(), updatedAt: Date.now() };
+    let r, result;
+    try {
+      r = await fetch('/api/c/' + key, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ expectedUpdatedAt, task }) });
+      if (!r.ok) {
+        if (r.status === 409 || r.status === 404) throw new Error('Событие изменилось или уже преобразовано. Обновите окно.');
+        throw new Error('Не удалось преобразовать событие. Повторите, когда «Ритм» доступен.');
+      }
+      result = await r.json();
+    } catch (e) { throw new Error(e.message || 'Нет связи с «Ритмом». Событие не удалено на устройстве.'); }
+    if (!result.ok || result.task?.id !== id) throw new Error('Не удалось подтвердить преобразование. Повторите попытку.');
+    db.tasks.set(id, result.task);
+    db.events.delete(id);
+    try { localStorage.setItem('ritm-backup', JSON.stringify(exportAll())); } catch (e) { }
+    emit();
+    return result.task;
+  } finally { convertingEvents.delete(id); }
+}
 export function exportAll() {
   return Object.fromEntries(COLLS.map(c => [c, all(c)]));
 }

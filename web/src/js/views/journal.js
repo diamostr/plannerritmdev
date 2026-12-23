@@ -1,6 +1,6 @@
 import * as S from '../store.js';
 import { esc, today, addDays, fmtDayWd, fmtDay, MOODS, moodEmoji, EMOTIONS, emotionColor, parseD, MONTHS_N, dkey } from '../util.js';
-import { act, ic, ui, setUI, toast } from '../ui.js';
+import { act, ic, ui, navigate, toast } from '../ui.js';
 import * as AI from '../ai.js';
 import { isKawaii, moodFace } from '../mascot.js';
 
@@ -13,6 +13,23 @@ const QUESTIONS = [
 let openQ = new Set(['good']);
 let savedAt = 0;
 let filterMood = 0;
+let renderedDate = null;
+
+// Plain journal navigation always follows the local day. An explicit date in
+// a journal link is a deliberate historical selection, not a persisted default.
+export function journalDateForRoute(hash, now = today()) {
+  const [route, query = ''] = String(hash).replace(/^#\/?/, '').split('?');
+  if (route !== 'journal') return now;
+  const date = new URLSearchParams(query).get('date');
+  if (date && /^\d{4}-\d{2}-\d{2}$/.test(date) && date <= now && dkey(parseD(date)) === date) return date;
+  return now;
+}
+
+function openDate(date) {
+  const now = today();
+  if (!date || date > now || !/^\d{4}-\d{2}-\d{2}$/.test(date) || dkey(parseD(date)) !== date) return;
+  navigate(date === now ? 'journal' : 'journal?date=' + date);
+}
 
 const MOOD_BG = { 5: 'bg-primary', 4: 'bg-sage', 3: 'bg-sand', 2: 'bg-lavender', 1: 'bg-peach' };
 
@@ -79,11 +96,15 @@ export default {
   fullBleed: true,
   mount() { AI.maybeAutoSummary(ui.journalDate || today()); },
   html() {
-    const k = ui.journalDate || today();
+    const k = journalDateForRoute(location.hash);
+    if (renderedDate !== k) savedAt = 0;
+    // Editing handlers and AI act on the visible date. When a midnight refresh
+    // is deferred while typing, that text is still saved to the visible day.
+    renderedDate = ui.journalDate = k;
     const j = S.journalDoc(k);
     const entries = S.all('journal').filter(x => x.mood || x.text || (x.emotions || []).length || Object.values(x.answers || {}).some(Boolean)).sort((a, b) => b.date.localeCompare(a.date));
     const list = filterMood ? entries.filter(e => e.mood === filterMood) : entries;
-    if (!entries.find(e => e.date === today())) list.unshift({ date: today(), placeholder: true });
+    if (!list.some(e => e.date === today())) list.unshift(entries.find(e => e.date === today()) || { date: today(), placeholder: true });
     const t = today(), D = parseD(t);
     const monthDays = new Date(D.getFullYear(), D.getMonth() + 1, 0).getDate();
     const g = j.gratitude || ['', '', ''];
@@ -149,8 +170,8 @@ function save(j, silent = true) {
 }
 const doc = () => S.journalDoc(ui.journalDate || today());
 
-act('j-open', (el) => { savedAt = 0; setUI({ journalDate: el.dataset.d }); });
-act('j-date', (el) => { if (el.value) setUI({ journalDate: el.value }); });
+act('j-open', (el) => openDate(el.dataset.d));
+act('j-date', (el) => openDate(el.value));
 act('j-filter', (el) => { filterMood = +el.dataset.v; S.emit(); });
 act('j-mood', (el) => { const j = doc(); j.mood = j.mood === +el.dataset.v ? 0 : +el.dataset.v; save(j, false); });
 act('j-emo', (el) => { const j = doc(); const s = new Set(j.emotions || []); s.has(el.dataset.n) ? s.delete(el.dataset.n) : s.add(el.dataset.n); j.emotions = [...s]; save(j, false); });

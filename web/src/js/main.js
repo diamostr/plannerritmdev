@@ -150,13 +150,13 @@ function topbar(r) {
   </header>`;
 }
 
-let lastRoute = null, dragT = null, lastOpenTask = null;
+let lastRoute = null, lastHash = null, dragT = null, lastOpenTask = null;
 function render() {
   const app = document.getElementById('app');
   if (window.__drag) { clearTimeout(dragT); dragT = setTimeout(render, 400); return; }
   const ae = document.activeElement;
   // don't re-render under the user's fingers while typing
-  if (route() === lastRoute && ae && app.contains(ae) && (ae.matches('input:not([type=checkbox]):not([type=range]):not([type=radio]), textarea, [contenteditable=true]')) && !ae.dataset.rerender) {
+  if (route() === lastRoute && location.hash === lastHash && ae && app.contains(ae) && (ae.matches('input:not([type=checkbox]):not([type=range]):not([type=radio]), textarea, [contenteditable=true]')) && !ae.dataset.rerender) {
     pendingRender = true; return;
   }
   pendingRender = false;
@@ -179,7 +179,7 @@ function render() {
   app.querySelectorAll('[data-keep-scroll]').forEach(el => { const s = scrolls[el.dataset.keepScroll]; if (s) { el.scrollTop = s[0]; el.scrollLeft = s[1]; } });
   view.mount && view.mount(nm, lastRoute !== r);
   AI.renderChat();
-  lastRoute = r;
+  lastRoute = r; lastHash = location.hash;
   if (refocus) { const el = app.querySelector(`[data-refocus="${refocus}"]`); if (el) el.focus(); }
 }
 let pendingRender = false;
@@ -242,7 +242,7 @@ act('create-menu', (el) => menu(el, [
   { icon: 'autorenew', label: 'Привычка', onClick: () => { navigate('habits'); setTimeout(() => actions['habit-new'] && actions['habit-new'](), 50); } },
   { icon: 'flag', label: 'Цель', onClick: () => { navigate('goals'); setTimeout(() => actions['goal-new'] && actions['goal-new'](), 50); } },
   { icon: 'fitness_center', label: 'Тренировка', onClick: () => { navigate('sport'); setTimeout(() => actions['sp-quick'] && actions['sp-quick'](), 50); } },
-  { icon: 'book_2', label: 'Запись в дневнике', onClick: () => { setUI({ journalDate: today() }); navigate('journal'); } },
+  { icon: 'book_2', label: 'Запись в дневнике', onClick: () => navigate('journal') },
   { icon: 'account_tree', label: 'Майндмап', onClick: () => { navigate('mindmap'); setTimeout(() => actions['mm-new'] && actions['mm-new'](), 50); } },
   { icon: 'folder', label: 'Проект', onClick: () => projectModal() },
 ], { align: 'right' }));
@@ -296,7 +296,7 @@ function openSearch() {
           const has = (s) => (s || '').toLowerCase().includes(q);
           S.tasks().filter(t => has(t.title) || has(t.description) || (t.tags || []).some(has)).slice(0, 12).forEach(t => add(S.isDone(t) ? 'task_alt' : 'radio_button_unchecked', t.title, (S.project(t.projectId)?.name || 'Задача') + (t.due ? ' · ' + fmtShort(t.due) : ''), () => { setUI({ openTask: t.id }); navigate('tasks'); }));
           S.all('events').filter(e => has(e.title) || has(e.notes)).slice(0, 8).forEach(e => add('event', e.title, fmtShort(e.date) + (e.start ? ' · ' + e.start : ''), () => { setUI({ calDate: e.date, calView: 'week' }); navigate('calendar'); }));
-          S.all('journal').filter(j => has(j.text) || Object.values(j.answers || {}).some(has)).slice(0, 6).forEach(j => add('book_2', 'Дневник · ' + fmtShort(j.date), (j.text || Object.values(j.answers || {}).find(has) || '').slice(0, 80), () => { setUI({ journalDate: j.date }); navigate('journal'); }));
+          S.all('journal').filter(j => has(j.text) || Object.values(j.answers || {}).some(has)).slice(0, 6).forEach(j => add('book_2', 'Дневник · ' + fmtShort(j.date), (j.text || Object.values(j.answers || {}).find(has) || '').slice(0, 80), () => navigate('journal?date=' + encodeURIComponent(j.date))));
           S.all('goals').filter(g => has(g.title)).forEach(g => add('flag', g.title, 'Цель', () => navigate('goals')));
           S.habits().filter(h => has(h.name)).forEach(h => add('autorenew', h.name, 'Привычка', () => navigate('habits')));
           S.all('mindmaps').forEach(m => (m.nodes || []).filter(n => has(n.text)).slice(0, 4).forEach(n => add('account_tree', n.text, 'Майндмап · ' + m.title, () => { setUI({ mindmap: m.id }); navigate('mindmap'); })));
@@ -370,13 +370,15 @@ function checkReminders() {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); });
   window.addEventListener('focus', ping);
   // refresh views that depend on the clock (current-time line, greeting)
-  window.addEventListener('focus', () => { if (applyAnimationPhase(document.documentElement, S.settings().theme, S.settings().animationMode)) S.emit(); });
   let lastDay = today();
-  setInterval(() => {
-    const changedDay = today() !== lastDay; lastDay = today();
+  const refreshClock = () => {
     if (hasModal() || document.querySelector('[data-rem]')) return;
+    const changedDay = today() !== lastDay; lastDay = today();
     const phaseChanged = applyAnimationPhase(document.documentElement, S.settings().theme, S.settings().animationMode);
     if (phaseChanged || changedDay || ['today', 'calendar'].includes(route())) S.emit();
-  }, 60000);
+  };
+  window.addEventListener('focus', refreshClock);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshClock(); });
+  setInterval(refreshClock, 60000);
   if ('Notification' in window && Notification.permission === 'default') setTimeout(() => Notification.requestPermission(), 4000);
 })();

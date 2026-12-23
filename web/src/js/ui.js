@@ -169,10 +169,26 @@ export function deleteTask(id) {
 }
 
 // ---------- event create/edit ----------
+// The same task document appears in both the task list and the calendar.
+// All-day calendar tasks use a due date, not a fictitious time slot.
+export function calendarTaskFromEvent(f) {
+  const allDay = !!f.allDay || !f.start;
+  const duration = allDay ? null : toMin(f.end) - toMin(f.start);
+  if (!f.title?.trim() || !f.date || (!allDay && (!f.end || duration <= 0))) throw new Error('Укажите название, дату и корректное время.');
+  return {
+    title: f.title.trim(), description: f.notes || '', projectId: f.projectId || '',
+    status: 'planned', priority: 0, due: f.date, estimate: duration, tags: [], subtasks: [], comments: [],
+    scheduled: allDay ? null : { date: f.date, start: f.start, duration }, order: Date.now(),
+  };
+}
 export function eventModal(init = {}) {
   const e = init.id ? S.get('events', init.id) : Object.assign({ title: '', date: today(), start: '10:00', end: '11:00', remind: 15 }, init);
+  if (!e) { toast('Событие уже отсутствует'); return; }
+  const expectedUpdatedAt = e.updatedAt || 0;
   modal(`<form class="p-6 flex flex-col gap-4">
-    <div class="text-h2">${e.id ? 'Событие' : 'Новое событие'}</div>
+    <div class="text-h2" data-event-heading>${e.id ? 'Событие' : 'Новая запись'}</div>
+    ${e.id ? '' : `<label><span class="lbl">Тип записи</span><select name="kind" class="inp"><option value="event">Событие</option><option value="task">Задача</option></select></label>
+      <div class="text-sm2 text-muted" data-event-kind-help>Событие отображается только в расписании. Задача также появляется в списке дел.</div>`}
     <input name="title" class="inp text-title" placeholder="Название" value="${esc(e.title)}" autofocus required>
     <div class="grid grid-cols-3 gap-3">
       <label class="col-span-1"><span class="lbl">Дата</span><input type="date" name="date" class="inp" value="${e.date}" required></label>
@@ -182,25 +198,69 @@ export function eventModal(init = {}) {
     <label class="flex items-center gap-2 text-sm2"><input type="checkbox" name="allDay" class="rounded text-primary" ${e.allDay ? 'checked' : ''}> Весь день</label>
     <div class="grid grid-cols-2 gap-3">
       <label><span class="lbl">Проект</span><select name="projectId" class="inp">${projectOptions(e.projectId)}</select></label>
-      <label><span class="lbl">Напомнить</span><select name="remind" class="inp">${[[0, 'Не напоминать'], [5, 'За 5 мин'], [15, 'За 15 мин'], [30, 'За 30 мин'], [60, 'За 1 час']].map(([v, n]) => `<option value="${v}" ${+e.remind === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-      <label><span class="lbl">Повтор</span><select name="repeat" class="inp">${[['', 'Не повторять'], ['daily', 'Каждый день'], ['weekly', 'Каждую неделю']].map(([v, n]) => `<option value="${v}" ${(e.repeat || '') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-      <label class="flex items-end gap-2 text-sm2 pb-2"><input type="checkbox" name="online" class="rounded text-primary" ${e.online ? 'checked' : ''}> Онлайн (видеозвонок)</label>
+      <label data-event-only><span class="lbl">Напомнить</span><select name="remind" class="inp">${[[0, 'Не напоминать'], [5, 'За 5 мин'], [15, 'За 15 мин'], [30, 'За 30 мин'], [60, 'За 1 час']].map(([v, n]) => `<option value="${v}" ${+e.remind === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label data-event-only><span class="lbl">Повтор</span><select name="repeat" class="inp">${[['', 'Не повторять'], ['daily', 'Каждый день'], ['weekly', 'Каждую неделю']].map(([v, n]) => `<option value="${v}" ${(e.repeat || '') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label data-event-only class="flex items-end gap-2 text-sm2 pb-2"><input type="checkbox" name="online" class="rounded text-primary" ${e.online ? 'checked' : ''}> Онлайн (видеозвонок)</label>
     </div>
-    <div><span class="lbl">Цвет</span><div class="flex gap-2 items-center" data-colors>${['', ...COLORS].map(c => `<button type="button" data-c="${c}" class="w-6 h-6 rounded-full ${c ? 'd-' + c : 'border border-dashed border-outline text-[10px] text-muted'} ${(e.color || '') === c ? 'ring-2 ring-offset-2 ring-primary ring-offset-card' : ''}">${c ? '' : 'А'}</button>`).join('')}<span class="text-label text-muted ml-2">«А» — цвет проекта</span></div></div>
-    <label><span class="lbl">Заметки</span><textarea name="notes" rows="3" class="inp">${esc(e.notes || '')}</textarea></label>
+    <div data-event-only><span class="lbl">Цвет</span><div class="flex gap-2 items-center" data-colors>${['', ...COLORS].map(c => `<button type="button" data-c="${c}" class="w-6 h-6 rounded-full ${c ? 'd-' + c : 'border border-dashed border-outline text-[10px] text-muted'} ${(e.color || '') === c ? 'ring-2 ring-offset-2 ring-primary ring-offset-card' : ''}">${c ? '' : 'А'}</button>`).join('')}<span class="text-label text-muted ml-2">«А» — цвет проекта</span></div></div>
+    <label><span class="lbl" data-event-notes-label>Заметки</span><textarea name="notes" rows="3" class="inp">${esc(e.notes || '')}</textarea></label>
+    ${e.id ? (!e.repeat ? `<div class="card p-3 flex flex-col gap-2"><div class="text-sm2 text-muted">Заменить событие задачей: дата, время, проект и заметки сохранятся. Повтор, отдельный цвет и напоминание события не переносятся.</div><button type="button" class="btn-ghost self-start" data-x="convert">${ic('task_alt', 'text-[18px]')}Преобразовать в задачу</button><div role="status" class="text-sm2 text-muted" data-convert-status></div></div>` : '<div class="text-sm2 text-muted">Это повторяющееся событие. Чтобы сохранить всю серию, его нельзя преобразовать в отдельную задачу.</div>') : '<div role="status" class="text-sm2 text-muted" data-convert-status></div>'}
     <div class="flex justify-between items-center pt-2">
       <div>${e.id ? `<button type="button" class="btn-danger" data-x="del">${ic('delete', 'text-[18px]')}Удалить</button>` : ''}</div>
       <div class="flex gap-2"><button type="button" class="btn-ghost" data-x="no">Отмена</button><button class="btn-primary">Сохранить</button></div>
     </div></form>`, {
     width: 540, bind: (b, close) => {
       let color = e.color || '';
+      const form = b.querySelector('form');
+      const kind = form.querySelector('[name=kind]');
+      const convert = b.querySelector('[data-x=convert]');
+      const status = b.querySelector('[data-convert-status]');
+      const msg = text => { if (status) status.textContent = text; };
+      const refreshKind = () => {
+        const task = kind?.value === 'task';
+        b.querySelector('[data-event-heading]').textContent = task ? 'Новая задача' : 'Новая запись';
+        b.querySelector('[data-event-notes-label]').textContent = task ? 'Описание' : 'Заметки';
+        b.querySelector('[data-event-kind-help]').textContent = task
+          ? 'Задача появится в календаре и списке дел. При заданном времени — также в расписании. Её можно отметить выполненной.'
+          : 'Событие отображается только в расписании. Задача также появляется в списке дел.';
+        b.querySelectorAll('[data-event-only]').forEach(el => {
+          el.classList.toggle('hidden', task);
+          el.querySelectorAll('input,select,button').forEach(control => control.disabled = task);
+        });
+      };
+      if (kind) { kind.onchange = refreshKind; refreshKind(); }
       b.querySelectorAll('[data-c]').forEach(btn => btn.onclick = () => { color = btn.dataset.c; b.querySelectorAll('[data-c]').forEach(x => x.classList.remove('ring-2', 'ring-offset-2', 'ring-primary', 'ring-offset-card')); btn.classList.add('ring-2', 'ring-offset-2', 'ring-primary', 'ring-offset-card'); });
       b.querySelector('[data-x=no]').onclick = close;
       const d = b.querySelector('[data-x=del]');
       if (d) d.onclick = () => { close(); deleteEvent(e.id); };
-      b.querySelector('form').onsubmit = (ev) => {
+      let converting = false;
+      if (convert) convert.onclick = async () => {
+        if (converting || !form.reportValidity()) return;
+        const f = Object.fromEntries(new FormData(form));
+        if (f.repeat) { msg('Повторяющееся событие нельзя преобразовать.'); return; }
+        let draft;
+        try { draft = calendarTaskFromEvent(f); } catch (err) { msg(err.message); return; }
+        const buttons = [...form.querySelectorAll('button')];
+        converting = true; buttons.forEach(btn => btn.disabled = true); msg('Преобразуем…');
+        try {
+          await S.convertEventToTask(e.id, expectedUpdatedAt, draft);
+          close(); toast('Событие преобразовано в задачу');
+        } catch (err) {
+          msg(err.message || 'Не удалось преобразовать событие.');
+          buttons.forEach(btn => btn.disabled = false);
+        } finally { converting = false; }
+      };
+      form.onsubmit = (ev) => {
         ev.preventDefault();
-        const f = Object.fromEntries(new FormData(ev.target));
+        if (converting) return;
+        const f = Object.fromEntries(new FormData(form));
+        if (!e.id && f.kind === 'task') {
+          let draft;
+          try { draft = calendarTaskFromEvent(f); } catch (err) { msg(err.message); return; }
+          S.put('tasks', draft);
+          close(); toast('Задача добавлена');
+          return;
+        }
         let start = f.start, end = f.end;
         const allDay = !!f.allDay || !start;
         if (!allDay && (!end || toMin(end) <= toMin(start))) end = toHM(toMin(start) + 60);

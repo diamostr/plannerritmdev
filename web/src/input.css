@@ -640,14 +640,13 @@ html.animation[data-animation-phase=evening]{--surface:25 24 39;--card:38 35 53;
 @container (max-width:480px){.animation .an-mode span{display:none}.animation .an-quick-btn{font-size:12px;padding:8px}.animation .an-greeting h2{font-size:25px}.animation .an-habit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (prefers-reduced-motion:reduce){.animation .an-plant,.animation .an-flower,.animation .an-cloud,.animation .an-stars{animation:none!important}.animation .an-habit{transition:none}}
 
-/* Animation garden: planted habit trees and a daily flower bed of completed tasks. */
+/* One shared garden. Trees and earned task flowers are direct siblings on
+   the same ground line; the differing plant sizes preserve natural scale. */
 .animation .an-hero{padding-bottom:126px;min-height:308px}
-.animation .an-garden{height:106px;bottom:10px;display:block;overflow:hidden;isolation:isolate}
-.animation .an-tree-row,.animation .an-flower-row{position:absolute;left:0;right:0;display:flex;justify-content:space-evenly;align-items:flex-end;gap:2px;height:100%;bottom:0;}
-.animation .an-tree-row{bottom:10px;height:96px}
-.animation .an-tree-row .an-tree{height:100%;width:84px;flex:0 1 84px;min-width:14px;max-width:14%;filter:drop-shadow(0 3px 2px #0002)}
-.animation .an-flower-row{bottom:0;height:48px;z-index:2}
-.animation .an-flower-row .an-task-bloom{height:46px;max-width:32px;min-width:8px;flex:0 1 32px;filter:drop-shadow(0 2px 2px #0002);animation:an-sway 5s ease-in-out infinite}
+.animation .an-garden.an-mixed-garden{height:106px;bottom:10px;display:flex;align-items:flex-end;justify-content:space-evenly;gap:2px;overflow:hidden;isolation:isolate}
+.animation .an-mixed-garden>.an-tree{height:auto;width:84px;max-width:84px;max-height:96px;flex:0 1 84px;min-width:0;filter:drop-shadow(0 3px 2px #0002)}
+.animation .an-mixed-garden>.an-task-bloom{height:auto;width:35px;max-width:35px;max-height:55px;min-width:0;flex:0 1 35px;margin-bottom:4px;filter:drop-shadow(0 2px 2px #0002);animation:an-sway 5s ease-in-out infinite}
+.animation .an-garden-earned{position:absolute;right:10px;top:10px;display:grid;place-items:center;color:var(--an-habit-accent);height:34px;width:34px;border-radius:50%;background:rgb(var(--card)/.45);pointer-events:none}
 .animation .an-tree-crown{transform-origin:50px 105px}
 .animation .an-tree-fresh .an-tree-crown{animation:an-tree-grow .7s cubic-bezier(.2,.75,.3,1)}
 @keyframes an-tree-grow{0%{transform:scale(.88);opacity:.75}70%{transform:scale(1.035)}100%{transform:scale(1);opacity:1}}
@@ -683,9 +682,9 @@ html.animation[data-animation-phase=evening]{--surface:25 24 39;--card:38 35 53;
 .animation .an-kanban-reward{display:flex;align-items:center;justify-content:flex-end;gap:5px;height:35px;color:var(--an-habit-accent);font-size:11px}
 .animation .an-kanban-reward svg{height:35px;width:23px}
 .animation .an-task-text:focus-visible{outline:2px solid rgb(var(--primary));outline-offset:2px;border-radius:5px}
-@container (max-width:800px){.animation .an-hero{padding-bottom:112px}.animation .an-garden{height:91px}.animation .an-tree-row{height:82px}}
+@container (max-width:800px){.animation .an-hero{padding-bottom:112px}.animation .an-garden.an-mixed-garden{height:91px}.animation .an-mixed-garden>.an-tree{max-height:82px}.animation .an-mixed-garden>.an-task-bloom{max-height:48px}}
 @container (max-width:480px){.animation .an-habit-grid,.animation .an-task-list .an-task-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.animation .an-habit-tree{width:59px;height:72px}.animation .an-task-flower{width:34px;height:54px}.animation .an-task-text.an-task-earned{padding-right:29px}.animation .an-habit{min-height:132px}}
-@media (prefers-reduced-motion:reduce){.animation .an-tree-crown,.animation .an-flower-row .an-task-bloom{animation:none!important}.animation .an-growth-bar i{transition:none}}
+@media (prefers-reduced-motion:reduce){.animation .an-tree-crown,.animation .an-mixed-garden>.an-task-bloom{animation:none!important}.animation .an-growth-bar i{transition:none}}
 /* Keep the tree entirely above the label, even for long habit names. */
 .animation .an-habit:not(.an-task-card)>.an-check{margin-bottom:40px}
 .animation .an-habit:not(.an-task-card) .an-habit-tree{height:76px}

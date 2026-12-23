@@ -33,7 +33,7 @@ function block(it, k) {
   const short = h < 40;
   return `<div class="cal-block absolute rounded border-l-[3px] b-${it.color} t-${it.color} px-2 py-1 overflow-hidden cursor-grab shadow-sm hover:shadow-soft select-none ${it.done ? 'opacity-60' : ''}"
     style="top:${top}px;height:${h}px;left:calc(${it._col / it._cols * 100}% + 2px);width:calc(${100 / it._cols}% - 4px)" data-kind="${it.kind}" data-id="${it.id}" data-date="${k}" title="${esc(it.title)} · ${it.start}–${it.end}">
-    <div class="flex items-start justify-between gap-1"><span class="text-[12px] font-semibold leading-4 ${it.done ? 'line-through' : ''} ${short ? 'truncate' : 'line-clamp-2'}">${it.kind === 'task' ? '☐ ' : ''}${esc(it.title)}</span>${it.online && !short ? ic('videocam', 'text-[14px] shrink-0') : ''}</div>
+    <div class="flex items-start justify-between gap-1"><span class="text-[12px] font-semibold leading-4 ${it.done ? 'line-through' : ''} ${short ? 'truncate' : 'line-clamp-2'}">${it.kind === 'task' ? (it.done ? '☑ ' : '☐ ') : ''}${esc(it.title)}</span>${it.online && !short ? ic('videocam', 'text-[14px] shrink-0') : ''}</div>
     ${short ? '' : `<div class="text-[11px] font-mono opacity-80">${it.start}–${it.end}</div>`}
     <div class="cal-resize absolute left-0 right-0 bottom-0 h-2 cursor-ns-resize"></div></div>`;
 }
@@ -156,7 +156,7 @@ function side() {
       </div></div>
     <div class="card p-5"><h3 class="h-title mb-3">Ближайшие события</h3>
       <div class="flex flex-col gap-2.5">${upcoming.slice(0, 6).map(it => `<div class="flex items-center gap-2 text-sm2 cursor-pointer hover:text-primary" data-act="${it.kind === 'event' ? 'open-event' : 'open-task-modal'}" data-id="${it.id}"><span class="w-2 h-2 rounded-full d-${it.color}"></span><span class="flex-1 truncate">${esc(it.title)}</span><span class="text-label text-muted whitespace-nowrap">${rel(it)}</span></div>`).join('') || '<div class="text-sm2 text-muted">Ничего не запланировано</div>'}</div></div>
-    <button class="btn-ghost" data-act="cal-new-event">${ic('add', 'text-[18px]')}Новое событие</button>
+    <button class="btn-ghost" data-act="cal-new-event">${ic('add', 'text-[18px]')}Новая запись</button>
   </aside>`;
 }
 

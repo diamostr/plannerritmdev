@@ -31,10 +31,10 @@ function scheduleCard(k) {
   if (!nowPlaced && items.length) rows.push(`<div class="flex items-center gap-3 py-1"><span class="w-12 text-[12px] font-mono text-now">${toHM(now)}</span><div class="flex-1 h-px bg-now"></div></div>`);
   return `<div class="card p-6 flex flex-col min-h-[380px] h-full">
     <div class="flex items-center justify-between mb-4"><h3 class="h-title">Расписание</h3>
-      <div class="flex items-center gap-1"><button class="icon-btn !w-8 !h-8" data-act="today-add-event" title="Добавить событие">${ic('add', 'text-[18px]')}</button><a data-go="calendar" class="icon-btn !w-8 !h-8" title="Открыть календарь">${ic('open_in_new', 'text-[18px]')}</a></div></div>
+      <div class="flex items-center gap-1"><button class="icon-btn !w-8 !h-8" data-act="today-add-event" title="Добавить запись">${ic('add', 'text-[18px]')}</button><a data-go="calendar" class="icon-btn !w-8 !h-8" title="Открыть календарь">${ic('open_in_new', 'text-[18px]')}</a></div></div>
     ${allDay.map(a => `<div class="pill t-${a.color} mb-2 self-start cursor-pointer" data-act="open-event" data-id="${a.id}">${ic('event', 'text-[14px]')}${esc(a.title)}</div>`).join('')}
     <div class="flex-1 overflow-y-auto scroll-thin -mr-2 pr-2" data-keep-scroll="sched">
-      ${items.length ? rows.join('') : `<div class="h-full flex flex-col items-center justify-center text-center text-muted gap-2 py-10">${ic('event_available', 'text-[36px] text-sage')}<div>День свободен</div><button class="btn-text" data-act="today-add-event">${ic('add', 'text-[18px]')}Добавить событие</button></div>`}
+      ${items.length ? rows.join('') : `<div class="h-full flex flex-col items-center justify-center text-center text-muted gap-2 py-10">${ic('event_available', 'text-[36px] text-sage')}<div>День свободен</div><button class="btn-text" data-act="today-add-event">${ic('add', 'text-[18px]')}Добавить запись</button></div>`}
     </div></div>`;
 }
 
@@ -148,19 +148,29 @@ function weekFocusCard() {
     ${pr.map((p, i) => `<div class="flex gap-2 text-sm2 py-0.5"><span class="text-primary font-semibold">${i + 1}.</span>${esc(p)}</div>`).join('')}</div>`;
 }
 
+/** Distribute the flowers between the trees within a single shared garden. */
+function mixedGarden(trees, completedTasks) {
+  const slots=Array.from({length:trees.length+1},()=>[]);
+  completedTasks.forEach((t,i)=>{
+    const slot=Math.min(slots.length-1,Math.floor((i+.5)*slots.length/completedTasks.length));
+    slots[slot].push(taskFlowerSvg(t.id,Date.now()-(t.doneAt||0)<1500));
+  });
+  return slots.map((flowers,i)=>flowers.join('')+(trees[i]?.svg||'')).join('');
+}
+
 function animationTasksCard(k, list) {
   const done=list.filter(S.isDone), open=list.filter(t=>!S.isDone(t));
   const byPriority=(a,b)=>((b.priority||0)-(a.priority||0)) || (a.due||'').localeCompare(b.due||'');
   const zone=(items,key,label,icon,empty)=>`<section class="an-task-zone an-task-zone-${key}" data-task-zone="${key}" aria-label="${label}">
     <div class="an-task-zone-heading">${ic(icon,'text-[18px]')}<h4>${label}</h4><span class="an-zone-count">${items.length}</span></div>
-    ${items.length?`<div class="an-habit-grid an-task-grid">${items.map(t=>animationTaskCard(t,{openAct:'open-task'})).join('')}</div>`:`<p class="an-zone-empty">${empty}</p>`}
+    ${items.length?`<div class="an-habit-grid an-task-grid">${items.map(t=>animationTaskCard(t,{openAct:'open-task',gardenReward:true})).join('')}</div>`:`<p class="an-zone-empty">${empty}</p>`}
   </section>`;
   return `<section class="card an-habits an-tasks">
-    <div class="an-card-head"><div><h3>Задачи на сегодня</h3><p>За каждую выполненную задачу — новый цветок</p></div><span class="an-caption">${done.length} из ${list.length} выполнено</span></div>
+    <div class="an-card-head"><div><h3>Задачи на сегодня</h3><p>За каждую выполненную задачу — новый цветок в саду выше</p></div><span class="an-caption">${done.length} из ${list.length} выполнено</span></div>
     <div class="h-2 rounded-full bg-subtle overflow-hidden mb-4" role="progressbar" aria-label="Задачи на сегодня" aria-valuemin="0" aria-valuemax="${Math.max(1,list.length)}" aria-valuenow="${done.length}"><div class="h-full bg-primary rounded-full transition-all" style="width:${list.length?done.length/list.length*100:0}%"></div></div>
     <div class="an-task-zones" data-keep-scroll="tasks">
       ${zone(open.sort(byPriority),'open','К выполнению','checklist',list.length?'Все задачи выполнены.':'На сегодня задач нет. Добавьте первую ✨')}
-      ${zone(done.sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)),'done','Выполнено · цветы','local_florist','Здесь будут цветы за завершённые задачи.')}
+      ${zone(done.sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)),'done','Выполнено · цветы в саду','local_florist','Завершённые задачи появятся здесь, а цветы — в саду выше.')}
     </div>
     <form class="flex items-center gap-2 border-t border-line pt-3 mt-3" data-today-add>
       ${ic('add','text-muted text-[20px]')}<input class="flex-1 min-w-0 bg-transparent outline-none text-body placeholder:text-muted" placeholder="Добавить задачу на сегодня" name="t" data-refocus="today-add">
@@ -183,7 +193,7 @@ function animationToday(k, s, tasksN, evN) {
         <div class="an-hero-controls"><div class="an-modes" aria-label="Время суток">${phaseControl}</div><div class="an-hero-meta">${dateChip(k)}${weatherMini()}</div></div>
       </div>
       <div class="an-quick"><button data-act="quick-capture" class="an-quick-btn">${ic('edit_note', 'text-[21px]')}Быстрая заметка</button><button data-act="voice-note" class="an-quick-btn">${ic('mic', 'text-[21px]')}Голосовая заметка</button></div>
-      <div class="an-garden" aria-hidden="true"><div class="an-tree-row">${trees.map(t=>t.svg).join('')}</div><div class="an-flower-row">${completedTasks.slice(0,32).map(t=>taskFlowerSvg(t.id,Date.now()-(t.doneAt||0)<1500)).join('')}</div></div>
+      <div class="an-garden an-mixed-garden" aria-hidden="true">${mixedGarden(trees,completedTasks)}</div>
       <div class="an-garden-count">${done} из ${hs.length} привычек · ${completedTasks.length} ${plural(completedTasks.length,'цветок','цветка','цветов')}</div>
     </section>
     <div class="an-upper an-today-zones">

@@ -23,7 +23,7 @@ import (
 var distFS embed.FS
 
 const port = 17321
-const appVersion = "1.9.6"
+const appVersion = "1.9.7"
 
 var quitCh = make(chan struct{}, 1)
 
@@ -303,6 +303,12 @@ func (s *Store) handler() http.Handler {
 		}
 		c, id := parts[0], parts[1]
 		switch r.Method {
+		case http.MethodPost:
+			if c != "events" {
+				http.Error(w, "method", 405)
+				return
+			}
+			s.convertEventTask(w, r, id)
 		case http.MethodPut:
 			body, err := io.ReadAll(io.LimitReader(r.Body, 50<<20))
 			if err != nil || !json.Valid(body) {
