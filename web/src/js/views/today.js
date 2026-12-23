@@ -149,13 +149,18 @@ function weekFocusCard() {
 }
 
 function animationTasksCard(k, list) {
-  const done=list.filter(S.isDone).length;
-  const ordered=list.slice().sort((a,b)=>(S.isDone(a)-S.isDone(b)) || ((b.priority||0)-(a.priority||0)) || (a.due||'').localeCompare(b.due||''));
+  const done=list.filter(S.isDone), open=list.filter(t=>!S.isDone(t));
+  const byPriority=(a,b)=>((b.priority||0)-(a.priority||0)) || (a.due||'').localeCompare(b.due||'');
+  const zone=(items,key,label,icon,empty)=>`<section class="an-task-zone an-task-zone-${key}" data-task-zone="${key}" aria-label="${label}">
+    <div class="an-task-zone-heading">${ic(icon,'text-[18px]')}<h4>${label}</h4><span class="an-zone-count">${items.length}</span></div>
+    ${items.length?`<div class="an-habit-grid an-task-grid">${items.map(t=>animationTaskCard(t,{openAct:'open-task'})).join('')}</div>`:`<p class="an-zone-empty">${empty}</p>`}
+  </section>`;
   return `<section class="card an-habits an-tasks">
-    <div class="an-card-head"><div><h3>Задачи на сегодня</h3><p>За каждую выполненную задачу — новый цветок</p></div><span class="an-caption">${done} из ${list.length} выполнено</span></div>
-    <div class="h-2 rounded-full bg-subtle overflow-hidden mb-4"><div class="h-full bg-primary rounded-full transition-all" style="width:${list.length?done/list.length*100:0}%"></div></div>
-    <div class="an-habit-grid an-task-grid" data-keep-scroll="tasks">
-      ${ordered.map(t=>animationTaskCard(t,{openAct:'open-task'})).join('')||'<div class="text-muted py-5">На сегодня задач нет. Добавьте первую ✨</div>'}
+    <div class="an-card-head"><div><h3>Задачи на сегодня</h3><p>За каждую выполненную задачу — новый цветок</p></div><span class="an-caption">${done.length} из ${list.length} выполнено</span></div>
+    <div class="h-2 rounded-full bg-subtle overflow-hidden mb-4" role="progressbar" aria-label="Задачи на сегодня" aria-valuemin="0" aria-valuemax="${Math.max(1,list.length)}" aria-valuenow="${done.length}"><div class="h-full bg-primary rounded-full transition-all" style="width:${list.length?done.length/list.length*100:0}%"></div></div>
+    <div class="an-task-zones" data-keep-scroll="tasks">
+      ${zone(open.sort(byPriority),'open','К выполнению','checklist',list.length?'Все задачи выполнены.':'На сегодня задач нет. Добавьте первую ✨')}
+      ${zone(done.sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)),'done','Выполнено · цветы','local_florist','Здесь будут цветы за завершённые задачи.')}
     </div>
     <form class="flex items-center gap-2 border-t border-line pt-3 mt-3" data-today-add>
       ${ic('add','text-muted text-[20px]')}<input class="flex-1 min-w-0 bg-transparent outline-none text-body placeholder:text-muted" placeholder="Добавить задачу на сегодня" name="t" data-refocus="today-add">
@@ -181,8 +186,9 @@ function animationToday(k, s, tasksN, evN) {
       <div class="an-garden" aria-hidden="true"><div class="an-tree-row">${trees.map(t=>t.svg).join('')}</div><div class="an-flower-row">${completedTasks.slice(0,32).map(t=>taskFlowerSvg(t.id,Date.now()-(t.doneAt||0)<1500)).join('')}</div></div>
       <div class="an-garden-count">${done} из ${hs.length} привычек · ${completedTasks.length} ${plural(completedTasks.length,'цветок','цветка','цветов')}</div>
     </section>
-    <div class="an-upper">
-      <section class="card an-habits">
+    <div class="an-upper an-today-zones">
+      <div class="an-main-zones">
+      <section class="card an-habits" aria-label="Сад привычек">
         <div class="an-card-head"><div><h3>Сад привычек</h3><p>Посадите семя и выращивайте дерево: 21 выполненный день</p></div><a data-go="habits" class="an-caption">${done}/${hs.length} · Все привычки ${ic('open_in_new','text-[16px]')}</a></div>
         <div class="an-habit-grid">
           ${hs.map((h,i) => { const completed=S.habitDone(h,k), target=h.target||1, tree=trees[i]; return `<button class="an-habit ${completed ? 'an-done' : ''}" data-act="habit-inc" data-id="${esc(h.id)}" aria-label="${esc(h.name)}: ${habitLabel(h)}. ${tree.text}, ${tree.label}" aria-pressed="${completed}" title="${target > 1 ? 'Клик: +1, правый клик: −1' : 'Отметить'}" oncontextmenu="event.preventDefault();window.__habitDec&&window.__habitDec(this.dataset.id)">
@@ -190,10 +196,10 @@ function animationToday(k, s, tasksN, evN) {
           </button>`; }).join('') || `<a class="text-muted" data-go="habits">Добавьте первую привычку →</a>`}
         </div>
       </section>
-      <div class="an-water">${waterCard(k)}${timer.active() ? focusCard() : ''}${weekFocusCard()}</div>
+      ${animationTasksCard(k,dailyTasks)}
+      </div>
+      <aside class="an-water an-day-side" aria-label="День">${waterCard(k)}${timer.active() ? focusCard() : ''}${weekFocusCard()}${scheduleCard(k)}</aside>
     </div>
-    <div class="an-lower"><div>${animationTasksCard(k,dailyTasks)}</div><div>${scheduleCard(k)}</div></div>
-    <div>${gratitudeCard(k)}</div>
   </div>`;
 }
 

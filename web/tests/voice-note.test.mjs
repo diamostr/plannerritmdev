@@ -40,7 +40,7 @@ test('explicit recording, stop, local save, playback and cancellation release mi
 });
 
 test('native macOS voice capture uses the local recorder, saves audio, cancels and handles denied permission', async () => {
-  let box, calls=[], denied=false, startGate=null;
+  let box, calls=[], denied=false, startGate=null, speechResult={ok:true,text:'Записаться на приём завтра.'};
   const make=()=>({classList:{add(){},remove(){},toggle(){}},textContent:'',value:'',disabled:false,
     addEventListener(){},remove(){},pause(){},removeAttribute(){},appendChild(){},children:[]});
   const overlay=make(),toast=make();
@@ -61,6 +61,11 @@ test('native macOS voice capture uses the local recorder, saves audio, cancels a
     }
     if(path==='/api/native-voice/stop')return{ok:true,json:async()=>({ok:true,data:'data:audio/mp4;base64,AQID',duration:1})};
     if(path==='/api/native-voice/cancel')return{ok:true,json:async()=>({ok:true})};
+    if(path==='/api/native-speech'){
+      assert.deepEqual(JSON.parse(opts.body),{data:'data:audio/mp4;base64,AQID'});
+      assert.equal(opts.method,'POST');
+      return{ok:true,json:async()=>speechResult};
+    }
     return{ok:true};
   };
   try {
@@ -74,17 +79,28 @@ test('native macOS voice capture uses the local recorder, saves audio, cancels a
     assert.deepEqual(calls.slice(0,2),['/api/native-voice','/api/native-voice/start']);
     await q('stop').onclick();
     assert.equal(q('player').src,'data:audio/mp4;base64,AQID');assert.equal(q('save').disabled,false);
+    assert.equal(q('text').value,'Записаться на приём завтра.');
+    q('text').value='Записаться на приём в понедельник.';
+    assert.equal(q('keep-audio').checked,false,'transcript is saved as text by default');
     await q('save').onclick();assert.equal(S.db.tasks.size,initial+1);
-    assert.equal([...S.db.tasks.values()].find(t=>t.title==='Mac').voiceNote.data,'data:audio/mp4;base64,AQID');
+    const textNote=[...S.db.tasks.values()].find(t=>t.title==='Mac');
+    assert.equal(textNote.description,'Записаться на приём в понедельник.');assert.equal(textNote.status,'idea');assert.equal(textNote.voiceNote,undefined);
+    speechResult={ok:false,error:'unavailable'};
+    actions['voice-note']();q('title').value='Аудио';await q('start').onclick();await q('stop').onclick();
+    assert.match(q('status').textContent,/Локальное распознавание русской речи недоступно/);
+    assert.equal(q('keep-audio').checked,true);
+    q('keep-audio').checked=false;await q('save').onclick();
+    assert.equal([...S.db.tasks.values()].find(t=>t.title==='Аудио').voiceNote.data,'data:audio/mp4;base64,AQID');
+    assert.equal(S.db.tasks.size,initial+2);
     actions['voice-note']();await q('start').onclick();q('cancel').onclick();
     await Promise.resolve();assert.equal(calls.at(-1),'/api/native-voice/cancel');
-    assert.equal(S.db.tasks.size,initial+1);
+    assert.equal(S.db.tasks.size,initial+2);
     let resolveStart;startGate=new Promise(resolve=>{resolveStart=resolve});
     actions['voice-note']();const starting=q('start').onclick();
     while(calls.at(-1)!=='/api/native-voice/start')await Promise.resolve();
     q('cancel').onclick();resolveStart();await starting;startGate=null;
     assert.equal(calls.at(-1),'/api/native-voice/cancel','closing during permission cancels the native session');
-    assert.equal(S.db.tasks.size,initial+1);
+    assert.equal(S.db.tasks.size,initial+2);
     denied=true;actions['voice-note']();await q('start').onclick();
     assert.match(q('status').textContent,/Системные настройки/);assert.equal(q('save').disabled,true);
     q('cancel').onclick();

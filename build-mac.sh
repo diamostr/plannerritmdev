@@ -25,6 +25,7 @@ cat > "$APP/Contents/Info.plist" <<PL
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>Ритм записывает голосовую заметку только после вашего нажатия на кнопку записи и хранит её локально.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Ритм распознаёт русскую речь из голосовой заметки прямо на Mac, чтобы сохранить текст. Аудио не отправляется в облако.</string>
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
 </dict></plist>
 PL

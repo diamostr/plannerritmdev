@@ -18,43 +18,80 @@ const nativeError = e => e.message==='permission'
   : e.message==='busy' ? 'Микрофон уже занят другой голосовой заметкой. Завершите её и повторите.'
   : 'Не удалось записать звук. Проверьте, что микрофон подключён, и попробуйте снова.';
 
+const speechMessage = code => ({
+  unavailable:'Локальное распознавание русской речи недоступно на этом Mac. Аудио можно сохранить, а текст ввести вручную.',
+  permission:'Распознавание речи не разрешено. Для расшифровки откройте Системные настройки → Конфиденциальность и безопасность → Распознавание речи. Аудио уже готово.',
+  empty:'Не удалось разобрать речь. Прослушайте запись, введите текст вручную или повторите.',
+  busy:'Распознавание уже выполняется в другой заметке. Аудио можно сохранить.',
+  cancelled:'Расшифровка остановлена. Аудио можно сохранить или ввести текст вручную.',
+}[code]||'Не удалось распознать речь на устройстве. Аудио можно сохранить или ввести текст вручную.');
+
 const readAudio = blob => new Promise((resolve,reject) => {
   const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject;
   reader.readAsDataURL(blob);
 });
 function openVoiceNote() {
-  let stream, recorder, ticker, previewURL, nativeID=null, nativeData=null, nativeRecording=false, chunks=[], size=0, blob=null, closed=false, busy=false, started=0, elapsed=0, limited=false, errored=false;
+  let stream, recorder, ticker, previewURL, nativeID=null, nativeData=null, nativeRecording=false, speechController=null, chunks=[], size=0, blob=null, closed=false, busy=false, started=0, elapsed=0, limited=false, errored=false;
   const release = () => { stream?.getTracks().forEach(t=>t.stop()); stream=null; clearInterval(ticker); ticker=null; };
   const cancelNative = () => {
     const id=nativeID;nativeID=null;nativeRecording=false;
     if(id)nativeCall('cancel',id).catch(()=>{});
   };
   const cleanup = () => {
-    closed=true;cancelNative();window.removeEventListener?.('pagehide',cleanup);
+    closed=true;speechController?.abort();cancelNative();window.removeEventListener?.('pagehide',cleanup);
     if (recorder?.state==='recording') { try { recorder.stop(); } catch {} }
     release();if(previewURL)URL.revokeObjectURL(previewURL);
   };
   window.addEventListener('pagehide',cleanup);
   modal(`<div class="p-6"><div class="flex items-center gap-2 text-h2 mb-2">${ic('mic','text-primary')}Голосовая заметка</div>
-    <p class="text-sm2 text-muted mb-4">До одной минуты. Запись хранится в «Ритме» локально, без облака и распознавания речи. Сохраняется как идея во «Входящих».</p>
+    <p class="text-sm2 text-muted mb-4">До одной минуты. На поддерживаемом Mac русская речь превращается в текст прямо на устройстве, без отправки аудио в облако. Заметка сохраняется во «Входящих».</p>
     <label><span class="lbl">Название (необязательно)</span><input class="inp" data-voice-title placeholder="Мысль, идея, напоминание…"></label>
     <div class="card text-center p-4 mt-4"><div class="font-mono text-[28px]" data-voice-time>00:00</div><p class="text-sm2 text-muted mt-2" role="status" data-voice-status>Нажмите «Записать». Микрофон не включается сам.</p><audio class="hidden w-full mt-3" data-voice-player controls preload="none"></audio></div>
-    <div class="flex gap-2 flex-wrap justify-center mt-4"><button class="btn-primary" data-voice-start>${ic('mic','text-[18px]')}Записать</button><button class="btn-ghost hidden" data-voice-stop>${ic('stop','text-[18px]')}Остановить</button><button class="btn-ghost hidden" data-voice-browser>Открыть в браузере</button></div>
+    <label class="block mt-4"><span class="lbl">Текст заметки (можно исправить)</span><textarea class="inp" rows="4" data-voice-text maxlength="10000" placeholder="Здесь появится распознанная речь…"></textarea></label>
+    <label class="flex gap-2 items-center mt-2 text-sm2"><input type="checkbox" data-voice-keep-audio> Приложить оригинальную аудиозапись</label>
+    <div class="flex gap-2 flex-wrap justify-center mt-4"><button class="btn-primary" data-voice-start>${ic('mic','text-[18px]')}Записать</button><button class="btn-ghost hidden" data-voice-stop>${ic('stop','text-[18px]')}Остановить</button><button class="btn-ghost hidden" data-voice-browser>Открыть в браузере</button><button class="btn-ghost hidden" data-voice-skip-speech>Не ждать распознавание</button></div>
     <div class="flex gap-2 justify-end mt-5"><button class="btn-ghost" data-voice-cancel>Отмена</button><button class="btn-primary opacity-50" disabled data-voice-save>Сохранить</button></div></div>`,{
     width:490,onClose:cleanup,bind:(b,close)=>{
       const q=s=>b.querySelector('[data-voice-'+s+']'), msg=t=>{if(!closed)q('status').textContent=t};
-      q('save').disabled=true;
+      q('save').disabled=true;q('keep-audio').checked=false;
+      const enableSave=()=>{
+        const canSave=!!(blob||nativeData||q('text').value.trim())&&!busy;
+        q('save').disabled=!canSave;q('save').classList.toggle('opacity-50',!canSave);
+      };
+      q('text').oninput=enableSave;
       const fmt=t=> '0'+Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
       const showStart=(show)=>{q('start').classList.toggle('hidden',!show);q('stop').classList.toggle('hidden',show)};
       const clearPreview=()=>{
         if(previewURL)URL.revokeObjectURL(previewURL);
         previewURL=null;blob=null;nativeData=null;elapsed=0;
+        q('text').value='';q('keep-audio').checked=false;
         q('player').pause();q('player').removeAttribute('src');q('player').classList.add('hidden');
         q('save').disabled=true;q('save').classList.add('opacity-50');
       };
       const ready=src=>{
         q('player').src=src;q('player').classList.remove('hidden');q('save').disabled=false;
         q('save').classList.remove('opacity-50');msg('Готово. Прослушайте и сохраните или запишите заново.');
+      };
+      const transcribe=async(audio)=>{
+        if(!audio.startsWith('data:audio/mp4;base64,'))return;
+        const controller=new AbortController();speechController=controller;
+        const before=q('text').value;
+        q('save').disabled=true;q('skip-speech').classList.remove('hidden');
+        msg('Распознаю русскую речь на Mac… Если появится системный запрос, разрешите распознавание речи.');
+        q('skip-speech').onclick=()=>{controller.abort();q('keep-audio').checked=true;msg(speechMessage('cancelled'));};
+        try{
+          const r=await fetch('/api/native-speech',{
+            method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:audio}),signal:controller.signal,
+          });
+          const result=r.ok?await r.json():null;
+          if(closed||speechController!==controller||controller.signal.aborted)return;
+          if(result?.ok&&typeof result.text==='string'&&result.text.trim()){
+            // Do not overwrite text edited by the user while recognition ran.
+            if(q('text').value===before)q('text').value=result.text.slice(0,10000);
+            msg('Готово. Проверьте текст и исправьте при необходимости.');
+          }else{q('keep-audio').checked=true;msg(speechMessage(result?.error));}
+        }catch(e){if(!closed&&speechController===controller){q('keep-audio').checked=true;msg(speechMessage(controller.signal.aborted?'cancelled':null));}}
+        finally{if(speechController===controller){speechController=null;if(!closed)q('skip-speech').classList.add('hidden')}}
       };
       const stop=async()=>{
         if(nativeRecording&&nativeID&&!busy){
@@ -65,10 +102,11 @@ function openVoiceNote() {
             if(!validVoiceData(data.data))throw new Error('recording');
             nativeData=data.data;elapsed=Math.min(VOICE_MAX_SECONDS,Math.max(0,Number(data.duration)||0));
             q('time').textContent=fmt(elapsed);ready(nativeData);
+            await transcribe(nativeData);
           }catch(e){if(!closed)msg(nativeError(e))}
           finally{
             if(nativeID===id)cancelNative();
-            busy=false;if(!closed){showStart(true);q('stop').disabled=false;}
+            busy=false;if(!closed){showStart(true);q('stop').disabled=false;enableSave();}
           }
         }else if(recorder?.state==='recording'){try{recorder.stop()}catch{release()}}
       };
@@ -118,19 +156,24 @@ function openVoiceNote() {
           };
           recorder.start(250);startTimer();
         } catch(e) { release(); if(!closed)noMic(e?.name==='NotAllowedError'?'Микрофон недоступен: разрешите запись в настройках системы или откройте Ритм в браузере.':'Не удалось запустить запись. Попробуйте открыть Ритм в браузере.'); }
-        finally { busy=false;if(!closed)q('start').disabled=false; }
+        finally { busy=false;if(!closed){q('start').disabled=false;enableSave();} }
       };
       q('save').onclick=async()=>{
-        if ((!blob&&!nativeData)||closed||busy)return;
+        if ((!blob&&!nativeData&&!q('text').value.trim())||closed||busy)return;
         busy=true;q('save').disabled=true;q('start').disabled=true;
         try{
-          const data=nativeData||await readAudio(blob);
+          const transcript=q('text').value.trim();
+          // If recognition failed, always keep the audio; otherwise the
+          // original recording is optional and the editable text is primary.
+          const keepAudio=!transcript||q('keep-audio').checked;
+          const data=keepAudio?(nativeData||(blob?await readAudio(blob):null)):null;
           if(closed)return;
-          if(!validVoiceData(data))throw new Error('Запись не подходит по формату или размеру');
+          if(data&&!validVoiceData(data))throw new Error('Запись не подходит по формату или размеру');
+          if(!data&&!transcript)throw new Error('Пустая заметка');
           // Use the existing capture destination and preserve audio in the local task object.
-          const title=q('title').value.trim()||'Голосовая заметка · '+toHM(nowMin());
-          S.put('tasks',{title,description:'Голосовая заметка',status:'idea',due:null,priority:0,projectId:'',tags:['Голосовые заметки'],subtasks:[],comments:[],order:Date.now(),voiceNote:{data,duration:elapsed}});
-          close();toast('Голосовая заметка сохранена во «Входящие»');
+          const title=q('title').value.trim()||transcript.split(/\r?\n/)[0].slice(0,90)||'Голосовая заметка · '+toHM(nowMin());
+          S.put('tasks',{title,description:transcript||'Голосовая заметка',status:'idea',due:null,priority:0,projectId:'',tags:['Голосовые заметки'],subtasks:[],comments:[],order:Date.now(),...(data?{voiceNote:{data,duration:elapsed}}:{})});
+          close();toast('Заметка сохранена во «Входящие»');
         }catch(e){msg('Не удалось сохранить. '+(e.message||''));q('save').disabled=false;q('start').disabled=false}
         finally{busy=false}
       };

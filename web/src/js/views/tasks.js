@@ -75,7 +75,7 @@ function listView(list) {
     ['Без срока', t => !t.due && !S.isDone(t)],
     ['Выполнено', t => S.isDone(t)],
   ];
-  if (S.settings().theme==='animation') return `<div class="px-6 pb-6 an-task-list">${groups.map(([name,fn])=>{const items=list.filter(fn);return items.length?`<section class="mb-6"><div class="text-label text-muted mb-3 flex items-center gap-2">${name}<span class="font-mono">${items.length}</span></div><div class="an-habit-grid an-task-grid">${items.map(t=>animationTaskCard(t,{selected:ui.openTask===t.id})).join('')}</div></section>`:'';}).join('')||empty()}</div>`;
+  if (S.settings().theme==='animation') return `<div class="px-6 pb-6 an-task-list an-task-zones">${groups.map(([name,fn],i)=>{const items=list.filter(fn);return items.length?`<section class="an-task-zone ${i===5?'an-task-zone-done':''}" aria-label="${name}"><div class="an-task-zone-heading">${ic(i===5?'local_florist':i===0?'priority_high':'checklist','text-[18px]')}<h4>${name}</h4><span class="an-zone-count">${items.length}</span></div><div class="an-habit-grid an-task-grid">${items.map(t=>animationTaskCard(t,{selected:ui.openTask===t.id})).join('')}</div></section>`:'';}).join('')||empty()}</div>`;
   return `<div class="px-6 pb-6 max-w-[980px]">${groups.map(([name, fn]) => {
     const items = list.filter(fn); if (!items.length) return '';
     return `<div class="mb-6"><div class="text-label text-muted mb-2 flex items-center gap-2">${name}<span class="font-mono">${items.length}</span></div>

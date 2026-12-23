@@ -21,21 +21,33 @@ test('real Today view keeps original themes intact and uses existing store data 
     let html=view.html();
     assert.match(html,/Доброе утро, Дмитрий &lt;test&gt;/);assert.match(html,/data-act="quick-capture"/);assert.match(html,/data-act="voice-note"/);
     assert.ok(html.indexOf('data-act="quick-capture"') < html.indexOf('Сад привычек'));assert.ok(html.indexOf('data-act="voice-note"') < html.indexOf('Сад привычек'));
-    assert.doesNotMatch(html,/Главные 3|today-mood/);assert.match(html,/Задачи на сегодня/);assert.match(html,/Расписание/);
+    assert.doesNotMatch(html,/Главные 3|today-mood|Благодарность дня/);assert.match(html,/Задачи на сегодня/);assert.match(html,/Расписание/);
     assert.match(html,/5\/20 стр\./);assert.match(html,/1 из 2 привычек/);assert.match(html,/data-act="water-add"/);assert.match(html,/data-tree-stage="1"/);assert.match(html,/data-tree-stage="0"/);
     assert.match(html,/an-task-grid/);assert.match(html,/an-task-card an-done/);assert.match(html,/an-task-bloom/);assert.match(html,/Цветок получен/);
     assert.match(html,/Готово &lt;x&gt;/);assert.doesNotMatch(html,/Готово <x>/);
     assert.match(html,/aria-label="Вернуть задачу: Готово &lt;x&gt;"/);
     assert.match(html,/data-id="task-a" aria-label="Выполнить задачу/);
+    assert.match(html,/class="an-upper an-today-zones"/);assert.match(html,/class="an-main-zones"/);
+    assert.match(html,/aria-label="Сад привычек"/);assert.match(html,/class="an-water an-day-side"/);
+    assert.ok(html.indexOf('Сад привычек') < html.indexOf('Задачи на сегодня'));
+    assert.ok(html.indexOf('Задачи на сегодня') < html.indexOf('class="an-water an-day-side"'));
+    const zones = source => [...source.matchAll(/data-task-zone="(open|done)"[^>]*>([\s\S]*?)<\/section>/g)].map(m=>[m[1],m[2]]);
+    let [pending,completed]=zones(html);
+    assert.equal(pending[0],'open'); assert.match(pending[1],/К выполнению/);assert.match(pending[1],/task-a/);assert.doesNotMatch(pending[1],/task-b|an-task-bloom/);
+    assert.equal(completed[0],'done');assert.match(completed[1],/Выполнено · цветы/);assert.match(completed[1],/task-b|an-task-bloom/);assert.doesNotMatch(completed[1],/task-a/);
+    S.db.tasks.get('task-a').status='done';S.db.tasks.get('task-a').doneAt=Date.now();
+    [pending,completed]=zones(view.html());assert.match(pending[1],/Все задачи выполнены/);assert.match(completed[1],/task-a/);
+    S.db.tasks.get('task-a').status='planned';S.db.tasks.get('task-a').doneAt=null;
+
     for(const mode of ['morning','day','evening','night']){
       S.db.settings.get('main').animationMode=mode;html=view.html();
       assert.match(html,new RegExp('data-v="'+mode+'" aria-label="[А-Яа-я]+" title="[А-Яа-я]+" aria-pressed="true"'));
     }
     const {default:tasks}=await import('../src/js/views/tasks.js');const {default:habits}=await import('../src/js/views/habits.js');const {ui}=await import('../src/js/ui.js');
-    ui.taskView='list';html=tasks.html();assert.match(html,/an-task-list/);assert.match(html,/an-task-card an-done/);assert.match(html,/data-act="task-open" data-id="task-a"/);
+    ui.taskView='list';html=tasks.html();assert.match(html,/an-task-list/);assert.match(html,/an-task-card an-done/);assert.match(html,/data-act="task-open" data-id="task-a"/);assert.match(html,/class="px-6 pb-6 an-task-list an-task-zones"/);assert.match(html,/class="an-task-zone an-task-zone-done"/);
     assert.match(habits.html(),/an-habit-track-tree/);
     ui.taskView='kanban';S.db.settings.get('main').columns=[{id:'planned',name:'План',color:'sage'},{id:'done',name:'Готово',color:'lavender'}];assert.match(tasks.html(),/an-kanban-reward/);
-    S.db.settings.get('main').theme='aurora';ui.taskView='list';assert.doesNotMatch(tasks.html(),/an-task-list/);assert.doesNotMatch(habits.html(),/an-habit-track-tree/);html=view.html();assert.match(html,/Главные 3/);assert.match(html,/today-mood/);assert.doesNotMatch(html,/animation-today/);
+    S.db.settings.get('main').theme='aurora';ui.taskView='list';assert.doesNotMatch(tasks.html(),/an-task-list/);assert.doesNotMatch(habits.html(),/an-habit-track-tree/);html=view.html();assert.match(html,/Главные 3/);assert.match(html,/today-mood/);assert.match(html,/Благодарность дня/);assert.doesNotMatch(html,/animation-today/);
     assert.ok(actions['voice-note']);
     assert.equal(S.db.habits.size,3);assert.equal(S.db.habits.get('a').log[k],1);
   } finally {globalThis.setInterval=si;globalThis.requestAnimationFrame=raf;}
