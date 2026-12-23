@@ -28,6 +28,7 @@ func openURL(u string) error {
 }
 
 func openHandlers(mux *http.ServeMux) {
+	nativeVoiceHandlers(mux, platformVoiceRecorder())
 	// The native window may not support microphone capture. Only a fixed local
 	// address is opened, never a URL supplied by the page or external service.
 	mux.HandleFunc("/api/open-voice", func(w http.ResponseWriter, r *http.Request) {

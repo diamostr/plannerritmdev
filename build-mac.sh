@@ -6,7 +6,7 @@ VER=$(grep -o 'appVersion = "[^"]*"' server/main.go | cut -d'"' -f2)
 OUT=build/mac
 APP="$OUT/Ритм.app"
 rm -rf "$OUT" && mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-(cd server && GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o "../$APP/Contents/MacOS/ritm" .)
+(cd server && CGO_ENABLED=1 MACOSX_DEPLOYMENT_TARGET=11.0 GOOS=darwin GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o "../$APP/Contents/MacOS/ritm" .)
 cp assets/ritm.icns "$APP/Contents/Resources/ritm.icns"
 cat > "$APP/Contents/Info.plist" <<PL
 <?xml version="1.0" encoding="UTF-8"?>

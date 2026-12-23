@@ -5,6 +5,7 @@ import { goalCard } from './goals.js';
 import { remindLabel, missedDays, previewReminder, nextReminder } from '../reminders.js';
 import { face, missMood, missText } from '../mascot.js';
 import { waterCard, mountViz, waterHabit } from '../viz.js';
+import { treeProgress } from '../animation-cards.js';
 
 const ICONS = ['water_drop', 'self_improvement', 'menu_book', 'fitness_center', 'edit_note', 'bedtime', 'directions_walk', 'nutrition', 'spa', 'phone_disabled', 'psychology', 'translate', 'music_note', 'brush', 'savings', 'favorite', 'wb_sunny', 'local_cafe'];
 
@@ -41,6 +42,7 @@ function heatmap() {
 export default {
   html() {
     const hs = S.habits();
+    const animated = S.settings().theme === 'animation';
     const wk = weekDays(ui.habitWeek || today());
     const t = today();
     const thisWeek = weekDays(t).filter(k => k <= t);
@@ -64,9 +66,9 @@ export default {
           ${hs.length ? `<table class="w-full"><thead><tr class="text-label text-muted border-b border-line"><th class="text-left font-medium py-2">Привычка</th>${wk.map(k => `<th class="font-medium w-11 ${k === t ? 'text-primary' : ''}">${WD[(parseD(k).getDay() + 6) % 7]}<div class="text-[10px] font-mono opacity-70">${parseD(k).getDate()}</div></th>`).join('')}<th class="font-medium w-14">Настрой</th><th class="font-medium w-16">Серия</th><th class="font-medium w-20 text-right">Тренд</th><th class="w-16"></th></tr></thead>
           <tbody>${hs.map(h => {
             const trend = Array.from({ length: 8 }, (_, i) => { const ws = addDays(weekStart(t), -7 * (7 - i)); return [0, 1, 2, 3, 4, 5, 6].filter(d => S.habitDone(h, addDays(ws, d))).length; });
-            const st = S.habitStreak(h);
+            const st = S.habitStreak(h), tree=animated?treeProgress(h,t):null;
             return `<tr class="border-b border-line/70 last:border-0 group">
-              <td class="py-3"><div class="flex items-center gap-3"><span class="w-8 h-8 rounded t-${h.color} flex items-center justify-center">${ic(h.icon || 'check_circle', 'text-[18px]')}</span><div><div class="text-body">${esc(h.name)}</div>${h.target > 1 || h.remind?.mode ? `<div class="text-[11px] text-muted flex items-center gap-1">${h.target > 1 ? `${h.target} ${esc(h.unit || '')} в день` : ''}${h.remind?.mode ? `<span class="inline-flex items-center gap-0.5 text-primary" title="${esc(remindLabel(h.remind))}">${ic('notifications_active', 'text-[13px]')}${esc(remindLabel(h.remind))}${nextReminder(h) ? ` · след. ${nextReminder(h)}` : ''}</span>` : ''}</div>` : ''}</div></div></td>
+              <td class="py-3"><div class="flex items-center gap-3">${tree?`<span class="an-habit-track-tree" title="${tree.label}, ${tree.text}">${tree.svg}</span>`:`<span class="w-8 h-8 rounded t-${h.color} flex items-center justify-center">${ic(h.icon || 'check_circle', 'text-[18px]')}</span>`}<div><div class="text-body">${esc(h.name)}</div>${tree?`<div class="an-growth-label">${tree.text} · ${tree.label}</div>`:''}${h.target > 1 || h.remind?.mode ? `<div class="text-[11px] text-muted flex items-center gap-1">${h.target > 1 ? `${h.target} ${esc(h.unit || '')} в день` : ''}${h.remind?.mode ? `<span class="inline-flex items-center gap-0.5 text-primary" title="${esc(remindLabel(h.remind))}">${ic('notifications_active', 'text-[13px]')}${esc(remindLabel(h.remind))}${nextReminder(h) ? ` · след. ${nextReminder(h)}` : ''}</span>` : ''}</div>` : ''}</div></div></td>
               ${wk.map(k => `<td class="text-center">${cell(h, k)}</td>`).join('')}
               <td class="text-center">${(() => { const md = missedDays(h); return `<span class="inline-flex" title="${md ? esc(missText(h.name, md)) : 'Всё по плану!'}">${face(missMood(md), 38)}</span>`; })()}</td>
               <td class="text-center text-sm2 font-mono">${st ? `🔥 ${st}` : '<span class="text-muted">—</span>'}</td>

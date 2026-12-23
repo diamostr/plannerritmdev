@@ -16,16 +16,26 @@ test('real Today view keeps original themes intact and uses existing store data 
     S.db.habits.set('a',{id:'a',name:'Тренировка',target:1,log:{[k]:1},order:1});
     S.db.habits.set('b',{id:'b',name:'Чтение',target:20,unit:'стр.',log:{[k]:5},order:2});
     S.db.habits.set('w',{id:'w',name:'Пить воду',icon:'water_drop',target:8,log:{[k]:4},order:3});
+    S.db.tasks.set('task-a',{id:'task-a',title:'Встреча',due:k,status:'planned',subtasks:[],priority:1});
+    S.db.tasks.set('task-b',{id:'task-b',title:'Готово <x>',due:k,status:'done',doneAt:Date.now()-2000,subtasks:[],priority:2});
     let html=view.html();
     assert.match(html,/Доброе утро, Дмитрий &lt;test&gt;/);assert.match(html,/data-act="quick-capture"/);assert.match(html,/data-act="voice-note"/);
     assert.ok(html.indexOf('data-act="quick-capture"') < html.indexOf('Сад привычек'));assert.ok(html.indexOf('data-act="voice-note"') < html.indexOf('Сад привычек'));
     assert.doesNotMatch(html,/Главные 3|today-mood/);assert.match(html,/Задачи на сегодня/);assert.match(html,/Расписание/);
-    assert.match(html,/5\/20 стр\./);assert.match(html,/1 из 2 привычек/);assert.match(html,/data-act="water-add"/);assert.match(html,/an-bloom/);
+    assert.match(html,/5\/20 стр\./);assert.match(html,/1 из 2 привычек/);assert.match(html,/data-act="water-add"/);assert.match(html,/data-tree-stage="1"/);assert.match(html,/data-tree-stage="0"/);
+    assert.match(html,/an-task-grid/);assert.match(html,/an-task-card an-done/);assert.match(html,/an-task-bloom/);assert.match(html,/Цветок получен/);
+    assert.match(html,/Готово &lt;x&gt;/);assert.doesNotMatch(html,/Готово <x>/);
+    assert.match(html,/aria-label="Вернуть задачу: Готово &lt;x&gt;"/);
+    assert.match(html,/data-id="task-a" aria-label="Выполнить задачу/);
     for(const mode of ['morning','day','evening','night']){
       S.db.settings.get('main').animationMode=mode;html=view.html();
       assert.match(html,new RegExp('data-v="'+mode+'" aria-label="[А-Яа-я]+" title="[А-Яа-я]+" aria-pressed="true"'));
     }
-    S.db.settings.get('main').theme='aurora';html=view.html();assert.match(html,/Главные 3/);assert.match(html,/today-mood/);assert.doesNotMatch(html,/animation-today/);
+    const {default:tasks}=await import('../src/js/views/tasks.js');const {default:habits}=await import('../src/js/views/habits.js');const {ui}=await import('../src/js/ui.js');
+    ui.taskView='list';html=tasks.html();assert.match(html,/an-task-list/);assert.match(html,/an-task-card an-done/);assert.match(html,/data-act="task-open" data-id="task-a"/);
+    assert.match(habits.html(),/an-habit-track-tree/);
+    ui.taskView='kanban';S.db.settings.get('main').columns=[{id:'planned',name:'План',color:'sage'},{id:'done',name:'Готово',color:'lavender'}];assert.match(tasks.html(),/an-kanban-reward/);
+    S.db.settings.get('main').theme='aurora';ui.taskView='list';assert.doesNotMatch(tasks.html(),/an-task-list/);assert.doesNotMatch(habits.html(),/an-habit-track-tree/);html=view.html();assert.match(html,/Главные 3/);assert.match(html,/today-mood/);assert.doesNotMatch(html,/animation-today/);
     assert.ok(actions['voice-note']);
     assert.equal(S.db.habits.size,3);assert.equal(S.db.habits.get('a').log[k],1);
   } finally {globalThis.setInterval=si;globalThis.requestAnimationFrame=raf;}

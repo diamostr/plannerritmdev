@@ -38,3 +38,57 @@ test('explicit recording, stop, local save, playback and cancellation release mi
     globalThis.setInterval=setI;globalThis.setTimeout=setT;globalThis.requestAnimationFrame=raf;globalThis.fetch=fetchOrig;
   }
 });
+
+test('native macOS voice capture uses the local recorder, saves audio, cancels and handles denied permission', async () => {
+  let box, calls=[], denied=false, startGate=null;
+  const make=()=>({classList:{add(){},remove(){},toggle(){}},textContent:'',value:'',disabled:false,
+    addEventListener(){},remove(){},pause(){},removeAttribute(){},appendChild(){},children:[]});
+  const overlay=make(),toast=make();
+  function makeBox(){const els={};return {els,querySelector(sel){if(sel==='[autofocus]')return null;return els[sel]??=make();}}}
+  globalThis.window={addEventListener(){},removeEventListener(){}};
+  globalThis.localStorage={getItem:()=>null,setItem(){}};
+  globalThis.document={addEventListener(){},documentElement:{classList:{contains(){return false}}},
+    getElementById(id){return id==='overlay'?overlay:toast},createElement(){const o=make();o.firstElementChild=makeBox();box=o.firstElementChild;return o;}};
+  Object.defineProperty(globalThis.navigator,'mediaDevices',{configurable:true,value:undefined});
+  const oldFetch=globalThis.fetch,oldSI=globalThis.setInterval,oldST=globalThis.setTimeout,oldR=globalThis.requestAnimationFrame;
+  globalThis.setInterval=()=>0;globalThis.setTimeout=()=>0;globalThis.requestAnimationFrame=()=>0;
+  globalThis.fetch=async(path,opts)=>{
+    calls.push(path);
+    if(path==='/api/native-voice')return{ok:true,json:async()=>({available:true})};
+    if(path==='/api/native-voice/start'){
+      if(startGate) await startGate;
+      return{ok:true,json:async()=>denied?{ok:false,error:'permission'}:{ok:true}};
+    }
+    if(path==='/api/native-voice/stop')return{ok:true,json:async()=>({ok:true,data:'data:audio/mp4;base64,AQID',duration:1})};
+    if(path==='/api/native-voice/cancel')return{ok:true,json:async()=>({ok:true})};
+    return{ok:true};
+  };
+  try {
+    const S=await import('../src/js/store.js');
+    const {actions}=await import('../src/js/ui.js');
+    const initial=S.db.tasks.size;
+    actions['voice-note']();
+    assert.equal(calls.length,0,'opening dialog must not activate native recorder');
+    const q=k=>box.querySelector('[data-voice-'+k+']');
+    q('title').value='Mac';await q('start').onclick();
+    assert.deepEqual(calls.slice(0,2),['/api/native-voice','/api/native-voice/start']);
+    await q('stop').onclick();
+    assert.equal(q('player').src,'data:audio/mp4;base64,AQID');assert.equal(q('save').disabled,false);
+    await q('save').onclick();assert.equal(S.db.tasks.size,initial+1);
+    assert.equal([...S.db.tasks.values()].find(t=>t.title==='Mac').voiceNote.data,'data:audio/mp4;base64,AQID');
+    actions['voice-note']();await q('start').onclick();q('cancel').onclick();
+    await Promise.resolve();assert.equal(calls.at(-1),'/api/native-voice/cancel');
+    assert.equal(S.db.tasks.size,initial+1);
+    let resolveStart;startGate=new Promise(resolve=>{resolveStart=resolve});
+    actions['voice-note']();const starting=q('start').onclick();
+    while(calls.at(-1)!=='/api/native-voice/start')await Promise.resolve();
+    q('cancel').onclick();resolveStart();await starting;startGate=null;
+    assert.equal(calls.at(-1),'/api/native-voice/cancel','closing during permission cancels the native session');
+    assert.equal(S.db.tasks.size,initial+1);
+    denied=true;actions['voice-note']();await q('start').onclick();
+    assert.match(q('status').textContent,/Системные настройки/);assert.equal(q('save').disabled,true);
+    q('cancel').onclick();
+  }finally {
+    globalThis.fetch=oldFetch;globalThis.setInterval=oldSI;globalThis.setTimeout=oldST;globalThis.requestAnimationFrame=oldR;
+  }
+});

@@ -6,8 +6,9 @@ import { weatherMini, locationModal, loadWeather } from '../weather.js';
 import { missedDays } from '../reminders.js';
 import { face, missMood, missText, moodFace, isKawaii, bunny } from '../mascot.js';
 import { waterCard, mountViz, isWater } from '../viz.js';
-import { ANIMATION_PHASES, animationPhase, applyAnimationPhase, plantSvg, landscapeSvg } from '../animation-theme.js';
+import { ANIMATION_PHASES, animationPhase, applyAnimationPhase, taskFlowerSvg, landscapeSvg } from '../animation-theme.js';
 import '../voice-note.js';
+import { animationTasksForDay, animationTaskCard, treeProgress } from '../animation-cards.js';
 
 
 function scheduleCard(k) {
@@ -147,10 +148,27 @@ function weekFocusCard() {
     ${pr.map((p, i) => `<div class="flex gap-2 text-sm2 py-0.5"><span class="text-primary font-semibold">${i + 1}.</span>${esc(p)}</div>`).join('')}</div>`;
 }
 
+function animationTasksCard(k, list) {
+  const done=list.filter(S.isDone).length;
+  const ordered=list.slice().sort((a,b)=>(S.isDone(a)-S.isDone(b)) || ((b.priority||0)-(a.priority||0)) || (a.due||'').localeCompare(b.due||''));
+  return `<section class="card an-habits an-tasks">
+    <div class="an-card-head"><div><h3>Задачи на сегодня</h3><p>За каждую выполненную задачу — новый цветок</p></div><span class="an-caption">${done} из ${list.length} выполнено</span></div>
+    <div class="h-2 rounded-full bg-subtle overflow-hidden mb-4"><div class="h-full bg-primary rounded-full transition-all" style="width:${list.length?done/list.length*100:0}%"></div></div>
+    <div class="an-habit-grid an-task-grid" data-keep-scroll="tasks">
+      ${ordered.map(t=>animationTaskCard(t,{openAct:'open-task'})).join('')||'<div class="text-muted py-5">На сегодня задач нет. Добавьте первую ✨</div>'}
+    </div>
+    <form class="flex items-center gap-2 border-t border-line pt-3 mt-3" data-today-add>
+      ${ic('add','text-muted text-[20px]')}<input class="flex-1 min-w-0 bg-transparent outline-none text-body placeholder:text-muted" placeholder="Добавить задачу на сегодня" name="t" data-refocus="today-add">
+    </form>
+  </section>`;
+}
+
 function animationToday(k, s, tasksN, evN) {
   const hs = S.habits().filter(h => !isWater(h)), done = hs.filter(h => S.habitDone(h, k)).length;
   const phase = animationPhase(new Date().getHours(), s.animationMode), selected = ANIMATION_PHASES.find(p => p.id === phase);
-  const fresh = h => Date.now() - (h.lastTick || 0) < 1500;
+  const fresh = h => S.habitDone(h,k) && Date.now() - (h.lastTick || 0) < 1500;
+  const dailyTasks = animationTasksForDay(k), completedTasks = dailyTasks.filter(S.isDone);
+  const trees = hs.map(h=>treeProgress(h,k,{fresh:fresh(h)}));
   const habitLabel = h => (h.target || 1) > 1 ? `${S.habitVal(h, k)}/${h.target} ${esc(h.unit || '')}` : S.habitDone(h, k) ? 'Выполнено' : 'Ещё не отмечено';
   const phaseControl = [{ id:'auto', label:'Авто', icon:'schedule' }, ...ANIMATION_PHASES].map(p => `<button class="an-mode ${(s.animationMode || 'auto') === p.id ? 'on' : ''}" data-act="animation-mode" data-v="${p.id}" aria-label="${p.label}" title="${p.label}" aria-pressed="${(s.animationMode || 'auto') === p.id}">${ic(p.icon, 'text-[17px]')}<span>${p.label}</span></button>`).join('');
   return `<div class="animation-today">
@@ -160,21 +178,21 @@ function animationToday(k, s, tasksN, evN) {
         <div class="an-hero-controls"><div class="an-modes" aria-label="Время суток">${phaseControl}</div><div class="an-hero-meta">${dateChip(k)}${weatherMini()}</div></div>
       </div>
       <div class="an-quick"><button data-act="quick-capture" class="an-quick-btn">${ic('edit_note', 'text-[21px]')}Быстрая заметка</button><button data-act="voice-note" class="an-quick-btn">${ic('mic', 'text-[21px]')}Голосовая заметка</button></div>
-      <div class="an-garden" aria-hidden="true">${hs.map(h => plantSvg(h.id, S.habitDone(h,k),fresh(h))).join('')}</div>
-      <div class="an-garden-count">${done} из ${hs.length} привычек</div>
+      <div class="an-garden" aria-hidden="true"><div class="an-tree-row">${trees.map(t=>t.svg).join('')}</div><div class="an-flower-row">${completedTasks.slice(0,32).map(t=>taskFlowerSvg(t.id,Date.now()-(t.doneAt||0)<1500)).join('')}</div></div>
+      <div class="an-garden-count">${done} из ${hs.length} привычек · ${completedTasks.length} ${plural(completedTasks.length,'цветок','цветка','цветов')}</div>
     </section>
     <div class="an-upper">
       <section class="card an-habits">
-        <div class="an-card-head"><div><h3>Сад привычек</h3><p>Каждая выполненная привычка расцветает</p></div><a data-go="habits" class="an-caption">${done}/${hs.length} · Все привычки ${ic('open_in_new','text-[16px]')}</a></div>
+        <div class="an-card-head"><div><h3>Сад привычек</h3><p>Посадите семя и выращивайте дерево: 21 выполненный день</p></div><a data-go="habits" class="an-caption">${done}/${hs.length} · Все привычки ${ic('open_in_new','text-[16px]')}</a></div>
         <div class="an-habit-grid">
-          ${hs.map(h => { const completed=S.habitDone(h,k), target=h.target||1; return `<button class="an-habit ${completed ? 'an-done' : ''}" data-act="habit-inc" data-id="${esc(h.id)}" aria-label="${esc(h.name)}: ${habitLabel(h)}" aria-pressed="${completed}" title="${target > 1 ? 'Клик: +1, правый клик: −1' : 'Отметить'}" oncontextmenu="event.preventDefault();window.__habitDec&&window.__habitDec(this.dataset.id)">
-            <span class="an-check">${ic(completed?'check':'radio_button_unchecked','text-[17px]')}</span><span class="an-habit-flower">${plantSvg(h.id,completed,fresh(h))}</span><span class="an-habit-text"><span class="an-habit-name">${esc(h.name)}</span><small>${habitLabel(h)}</small></span>
+          ${hs.map((h,i) => { const completed=S.habitDone(h,k), target=h.target||1, tree=trees[i]; return `<button class="an-habit ${completed ? 'an-done' : ''}" data-act="habit-inc" data-id="${esc(h.id)}" aria-label="${esc(h.name)}: ${habitLabel(h)}. ${tree.text}, ${tree.label}" aria-pressed="${completed}" title="${target > 1 ? 'Клик: +1, правый клик: −1' : 'Отметить'}" oncontextmenu="event.preventDefault();window.__habitDec&&window.__habitDec(this.dataset.id)">
+            <span class="an-check">${ic(completed?'check':'radio_button_unchecked','text-[17px]')}</span><span class="an-habit-tree">${tree.svg}</span><span class="an-habit-text"><span class="an-habit-name">${esc(h.name)}</span><small>${habitLabel(h)}</small><small class="an-growth-label">${tree.text} · ${tree.label}</small><span class="an-growth-bar" aria-hidden="true"><i style="width:${tree.stage/21*100}%"></i></span></span>
           </button>`; }).join('') || `<a class="text-muted" data-go="habits">Добавьте первую привычку →</a>`}
         </div>
       </section>
       <div class="an-water">${waterCard(k)}${timer.active() ? focusCard() : ''}${weekFocusCard()}</div>
     </div>
-    <div class="an-lower"><div>${tasksCard(k)}</div><div>${scheduleCard(k)}</div></div>
+    <div class="an-lower"><div>${animationTasksCard(k,dailyTasks)}</div><div>${scheduleCard(k)}</div></div>
     <div>${gratitudeCard(k)}</div>
   </div>`;
 }

@@ -3,6 +3,8 @@ import { esc, uid, today, fmtShort, fmtDay, addDays, parseD, diffDays, MONTHS_S,
 import { act, ic, ui, setUI, projPill, prioFlag, dueLabel, taskModal, deleteTask, menu, toast, promptBox, confirmBox, navigate, projectOptions } from '../ui.js';
 import * as timer from '../timer.js';
 import { voiceNotePlayer } from '../voice-note.js';
+import { animationTaskCard } from '../animation-cards.js';
+import { taskFlowerSvg } from '../animation-theme.js';
 
 let query = '';
 
@@ -30,7 +32,9 @@ function card(t) {
   const sub = t.subtasks || [];
   const sd = sub.filter(s => s.done).length;
   const goal = t.goalId && S.get('goals', t.goalId);
+  const garden = S.settings().theme === 'animation' && S.isDone(t);
   return `<div class="tcard group card !rounded-md p-4 cursor-pointer hover:border-outline transition ${ui.openTask === t.id ? '!border-primary ring-1 ring-primary' : ''} ${S.isDone(t) ? 'opacity-70' : ''}" draggable="true" data-task="${t.id}" data-ctx="${t.id}">
+    ${garden?`<div class="an-kanban-reward">${taskFlowerSvg(t.id,Date.now()-(t.doneAt||0)<1500)}<span>Цветок получен</span></div>`:''}
     ${t.cover ? `<div class="h-24 -mx-1 -mt-1 mb-3 rounded bg-cover bg-center" style="background-image:url('${esc(t.cover)}')"></div>` : ''}
     <div class="flex items-start gap-2 mb-2">
       <div class="text-title flex-1 ${S.isDone(t) ? 'line-through text-muted' : ''}">${esc(t.title)}</div>${prioFlag(t.priority)}
@@ -71,6 +75,7 @@ function listView(list) {
     ['Без срока', t => !t.due && !S.isDone(t)],
     ['Выполнено', t => S.isDone(t)],
   ];
+  if (S.settings().theme==='animation') return `<div class="px-6 pb-6 an-task-list">${groups.map(([name,fn])=>{const items=list.filter(fn);return items.length?`<section class="mb-6"><div class="text-label text-muted mb-3 flex items-center gap-2">${name}<span class="font-mono">${items.length}</span></div><div class="an-habit-grid an-task-grid">${items.map(t=>animationTaskCard(t,{selected:ui.openTask===t.id})).join('')}</div></section>`:'';}).join('')||empty()}</div>`;
   return `<div class="px-6 pb-6 max-w-[980px]">${groups.map(([name, fn]) => {
     const items = list.filter(fn); if (!items.length) return '';
     return `<div class="mb-6"><div class="text-label text-muted mb-2 flex items-center gap-2">${name}<span class="font-mono">${items.length}</span></div>

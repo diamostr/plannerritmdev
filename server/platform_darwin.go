@@ -80,6 +80,7 @@ win.minSize = $.NSMakeSize(860, 560);
 win.releasedWhenClosed = false;
 if (dark) win.appearance = $.NSAppearance.appearanceNamed('NSAppearanceNameDarkAqua');
 var conf = $.WKWebViewConfiguration.alloc.init;
+conf.applicationNameForUserAgent = 'RitmNativeWindow';
 wv = $.WKWebView.alloc.initWithFrameConfiguration(rect, conf);
 wv.autoresizingMask = 2 | 16;
 win.contentView = wv;
