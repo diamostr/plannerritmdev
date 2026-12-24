@@ -30,7 +30,8 @@ const readAudio = blob => new Promise((resolve,reject) => {
   const reader = new FileReader(); reader.onload = () => resolve(reader.result); reader.onerror = reject;
   reader.readAsDataURL(blob);
 });
-function openVoiceNote() {
+export function openVoiceNote(opts = {}) {
+  const onTranscript=typeof opts?.onTranscript==='function'?opts.onTranscript:null;
   let stream, recorder, ticker, previewURL, nativeID=null, nativeData=null, nativeRecording=false, speechController=null, chunks=[], size=0, blob=null, closed=false, busy=false, started=0, elapsed=0, limited=false, errored=false;
   const release = () => { stream?.getTracks().forEach(t=>t.stop()); stream=null; clearInterval(ticker); ticker=null; };
   const cancelNative = () => {
@@ -43,19 +44,19 @@ function openVoiceNote() {
     release();if(previewURL)URL.revokeObjectURL(previewURL);
   };
   window.addEventListener('pagehide',cleanup);
-  modal(`<div class="p-6"><div class="flex items-center gap-2 text-h2 mb-2">${ic('mic','text-primary')}Голосовая заметка</div>
-    <p class="text-sm2 text-muted mb-4">До одной минуты. На поддерживаемом Mac русская речь превращается в текст прямо на устройстве, без отправки аудио в облако. Заметка сохраняется во «Входящих».</p>
-    <label><span class="lbl">Название (необязательно)</span><input class="inp" data-voice-title placeholder="Мысль, идея, напоминание…"></label>
+  modal(`<div class="p-6"><div class="flex items-center gap-2 text-h2 mb-2">${ic('mic','text-primary')}${onTranscript?'Продиктовать команду':'Голосовая заметка'}</div>
+    <p class="text-sm2 text-muted mb-4">До одной минуты. На поддерживаемом Mac русская речь превращается в текст прямо на устройстве, без отправки аудио в облако. ${onTranscript?'Текст будет передан в умный ввод; аудио не сохраняется.':'Заметка сохраняется во «Входящих».'}</p>
+    <label class="${onTranscript?'hidden':''}"><span class="lbl">Название (необязательно)</span><input class="inp" data-voice-title placeholder="Мысль, идея, напоминание…"></label>
     <div class="card text-center p-4 mt-4"><div class="font-mono text-[28px]" data-voice-time>00:00</div><p class="text-sm2 text-muted mt-2" role="status" data-voice-status>Нажмите «Записать». Микрофон не включается сам.</p><audio class="hidden w-full mt-3" data-voice-player controls preload="none"></audio></div>
     <label class="block mt-4"><span class="lbl">Текст заметки (можно исправить)</span><textarea class="inp" rows="4" data-voice-text maxlength="10000" placeholder="Здесь появится распознанная речь…"></textarea></label>
-    <label class="flex gap-2 items-center mt-2 text-sm2"><input type="checkbox" data-voice-keep-audio> Приложить оригинальную аудиозапись</label>
+    <label class="flex gap-2 items-center mt-2 text-sm2 ${onTranscript?'hidden':''}"><input type="checkbox" data-voice-keep-audio> Приложить оригинальную аудиозапись</label>
     <div class="flex gap-2 flex-wrap justify-center mt-4"><button class="btn-primary" data-voice-start>${ic('mic','text-[18px]')}Записать</button><button class="btn-ghost hidden" data-voice-stop>${ic('stop','text-[18px]')}Остановить</button><button class="btn-ghost hidden" data-voice-browser>Открыть в браузере</button><button class="btn-ghost hidden" data-voice-skip-speech>Не ждать распознавание</button></div>
-    <div class="flex gap-2 justify-end mt-5"><button class="btn-ghost" data-voice-cancel>Отмена</button><button class="btn-primary opacity-50" disabled data-voice-save>Сохранить</button></div></div>`,{
+    <div class="flex gap-2 justify-end mt-5"><button class="btn-ghost" data-voice-cancel>Отмена</button><button class="btn-primary opacity-50" disabled data-voice-save>${onTranscript?'Разобрать текст':'Сохранить'}</button></div></div>`,{
     width:490,onClose:cleanup,bind:(b,close)=>{
       const q=s=>b.querySelector('[data-voice-'+s+']'), msg=t=>{if(!closed)q('status').textContent=t};
       q('save').disabled=true;q('keep-audio').checked=false;
       const enableSave=()=>{
-        const canSave=!!(blob||nativeData||q('text').value.trim())&&!busy;
+        const canSave=!!(onTranscript?q('text').value.trim():(blob||nativeData||q('text').value.trim()))&&!busy;
         q('save').disabled=!canSave;q('save').classList.toggle('opacity-50',!canSave);
       };
       q('text').oninput=enableSave;
@@ -70,7 +71,8 @@ function openVoiceNote() {
       };
       const ready=src=>{
         q('player').src=src;q('player').classList.remove('hidden');q('save').disabled=false;
-        q('save').classList.remove('opacity-50');msg('Готово. Прослушайте и сохраните или запишите заново.');
+        q('save').classList.remove('opacity-50');msg(onTranscript?'Готово. Проверьте текст или введите его вручную.':'Готово. Прослушайте и сохраните или запишите заново.');
+        if(onTranscript)enableSave();
       };
       const transcribe=async(audio)=>{
         if(!audio.startsWith('data:audio/mp4;base64,'))return;
@@ -163,6 +165,7 @@ function openVoiceNote() {
         busy=true;q('save').disabled=true;q('start').disabled=true;
         try{
           const transcript=q('text').value.trim();
+          if(onTranscript){if(!transcript){msg('Введите текст команды.');return;}close();onTranscript(transcript);return;}
           // If recognition failed, always keep the audio; otherwise the
           // original recording is optional and the editable text is primary.
           const keepAudio=!transcript||q('keep-audio').checked;

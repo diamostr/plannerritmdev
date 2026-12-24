@@ -101,6 +101,14 @@ test('native macOS voice capture uses the local recorder, saves audio, cancels a
     q('cancel').onclick();resolveStart();await starting;startGate=null;
     assert.equal(calls.at(-1),'/api/native-voice/cancel','closing during permission cancels the native session');
     assert.equal(S.db.tasks.size,initial+2);
+    speechResult={ok:true,text:'Выпил два стакана воды'};
+    let transcript='';
+    const {openVoiceNote}=await import('../src/js/voice-note.js');
+    openVoiceNote({onTranscript:t=>{transcript=t}});
+    await q('start').onclick();await q('stop').onclick();
+    assert.equal(q('text').value,'Выпил два стакана воды');
+    await q('save').onclick();assert.equal(transcript,'Выпил два стакана воды');
+    assert.equal(S.db.tasks.size,initial+2,'voice to smart entry must not create an inbox note or keep audio');
     denied=true;actions['voice-note']();await q('start').onclick();
     assert.match(q('status').textContent,/Системные настройки/);assert.equal(q('save').disabled,true);
     q('cancel').onclick();

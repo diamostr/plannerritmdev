@@ -8,6 +8,7 @@ import { face, missMood, missText, moodFace, isKawaii, bunny } from '../mascot.j
 import { waterCard, mountViz, isWater } from '../viz.js';
 import { ANIMATION_PHASES, animationPhase, applyAnimationPhase, taskFlowerSvg, landscapeSvg } from '../animation-theme.js';
 import '../voice-note.js';
+import { smartInputBar, mountSmartInput } from '../smart-input.js';
 import { animationTasksForDay, animationTaskCard, treeProgress } from '../animation-cards.js';
 
 
@@ -196,6 +197,7 @@ function animationToday(k, s, tasksN, evN) {
       <div class="an-garden an-mixed-garden" aria-hidden="true">${mixedGarden(trees,completedTasks)}</div>
       <div class="an-garden-count">${done} из ${hs.length} привычек · ${completedTasks.length} ${plural(completedTasks.length,'цветок','цветка','цветов')}</div>
     </section>
+    ${smartInputBar()}
     <div class="an-upper an-today-zones">
       <div class="an-main-zones">
       <section class="card an-habits" aria-label="Сад привычек">
@@ -231,6 +233,7 @@ export default {
         ${dateChip(k)}
         ${weatherMini()}
       </div>
+      <div class="col-span-12">${smartInputBar()}</div>
       <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-4">${scheduleCard(k)}</div>
       <div class="col-span-12 @2xl:col-span-6 @4xl:col-span-5">${tasksCard(k)}</div>
       <div class="col-span-12 @4xl:col-span-3 flex flex-col gap-5">${top3Card(k)}${waterCard(k)}${timer.active() ? focusCard() : ''}${weekFocusCard()}</div>
@@ -240,6 +243,7 @@ export default {
   },
   mount(root) {
     mountViz(root);
+    mountSmartInput(root);
     const f = root.querySelector('[data-today-add]');
     if (f) f.onsubmit = (e) => {
       e.preventDefault();

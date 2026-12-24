@@ -59,7 +59,7 @@ jobs:
         with: { node-version: '22' }
       - run: (cd web && npm ci) && (cd tools && npm ci) && (pip3 install --break-system-packages pycdlib || pip3 install pycdlib)
       - run: ./build.sh
-      - run: (cd server && go test ./...) && node --test web/tests/voice-note.test.mjs
+      - run: (cd server && go test ./...) && node --test web/tests/*.test.mjs
       - run: ./build-mac.sh
       - name: Sign, zip and make dmg with macOS tools
         run: |
