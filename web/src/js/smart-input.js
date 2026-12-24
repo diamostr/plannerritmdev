@@ -8,7 +8,7 @@ const taskBase = (title,description='') => ({title,description,priority:0,projec
 const formatDate = d => d.split('-').reverse().join('.');
 function description(a) {
   if(a.type==='habit')return `${a.name} · ${formatDate(a.date)} · ${a.mode==='complete'?'отметить выполнение': '+'+a.value+' '+a.unit}${a.kind==='water'?' (до дневной нормы)':''}`;
-  if(a.type==='unknown')return 'Во «Входящие» как заметку · '+a.reason;
+  if(a.type==='unknown')return a.reason+' Выберите, куда сохранить.';
   return `${a.type==='task'?'Задача':'Событие'} · ${formatDate(a.date)}${a.start?' · '+a.start+'–'+a.end:''}`;
 }
 // Confirmed actions use the existing local store; calendar tasks and scheduled
@@ -47,7 +47,7 @@ export function openSmartInput(initial='', record=false) {
     <p class="text-sm2 text-muted">Расскажите, что сделали или запланировали. Простые команды разбираются локально, без ИИ и интернета. Проверьте результат перед сохранением.</p>
     <textarea autofocus class="inp" rows="4" maxlength="10000" data-smart-text placeholder="Выпил два стакана воды, медитировал, завтра стоматолог в 10">${esc(initial)}</textarea>
     <div class="flex gap-2 flex-wrap"><button class="btn-primary" data-smart-parse>${ic('auto_awesome','text-[18px]')}Разобрать</button><button class="btn-ghost" data-smart-voice>${ic('mic','text-[18px]')}Продиктовать</button></div>
-    <div class="text-sm2 text-muted">Примеры: «прочитал 20 страниц», «медитировал 10 минут», «задача завтра написать статью в 10». Незнакомый текст можно сохранить во «Входящие».</div>
+    <div class="text-sm2 text-muted">Примеры: «прописать сетап, забить 5 книг в черновики», «выпил 2 стакана воды», «завтра стоматолог в 10». Задачи без даты запланированы на сегодня. Незнакомый текст можно сохранить во «Входящие».</div>
     <div data-smart-preview class="flex flex-col gap-2" aria-live="polite"></div>
     <div data-smart-status class="text-sm2 text-muted" role="status"></div>
     <div class="flex justify-end gap-2"><button class="btn-ghost" data-smart-cancel>Отмена</button><button class="btn-primary" data-smart-apply disabled>Применить выбранное</button></div>
@@ -61,9 +61,10 @@ export function openSmartInput(initial='', record=false) {
         parsedDate=today();
         plan=parseSmartInput(parsedText,{habits:S.habits(),date:parsedDate});
         if(!plan.length){q('status').textContent='Нет команд для разбора.';return;}
-        q('preview').innerHTML=plan.map((a,i)=>`<label class="flex gap-3 items-start p-3 rounded-md border border-line bg-subtle/50"><input type="checkbox" data-smart-choice="${i}" ${a.type==='unknown'?'':'checked'}><span class="min-w-0"><span class="text-title break-words">${esc(a.title||a.source)}</span><span class="block text-sm2 text-muted mt-1">${esc(description(a))}</span></span></label>`).join('');
+        q('preview').innerHTML=plan.map((a,i)=>`<label class="flex gap-3 items-start p-3 rounded-md border border-line bg-subtle/50"><input type="checkbox" data-smart-choice="${i}" ${a.type==='unknown'?'':'checked'}><span class="min-w-0"><span class="text-title break-words">${esc(a.title||a.source)}</span><span class="block text-sm2 text-muted mt-1">${esc(description(a))}</span>${a.type==='unknown'?`<select class="inp mt-2" data-smart-destination aria-label="Куда сохранить: ${esc(a.source)}"><option value="note">Заметка во «Входящих»</option><option value="task">Задача на сегодня</option></select>`:''}</span></label>`).join('');
         const check=()=>q('apply').disabled=!q('preview').querySelector('input:checked');
-        q('preview').querySelectorAll('input').forEach(x=>x.onchange=check);check();
+        q('preview').querySelectorAll('input').forEach(x=>x.onchange=check);
+        q('preview').querySelectorAll('[data-smart-destination]').forEach(x=>x.onchange=()=>{const checkbox=x.closest('label')?.querySelector('input');if(checkbox)checkbox.checked=true;check();});check();
       };
       q('text').oninput=reset;q('parse').onclick=parse;q('cancel').onclick=close;
       const voice=()=>openVoiceNote({onTranscript:txt=>{q('text').value=(q('text').value.trim()?q('text').value.trim()+'; ':'')+txt;parse();}});
@@ -71,7 +72,11 @@ export function openSmartInput(initial='', record=false) {
       q('apply').onclick=()=>{
         if(applied||!plan.length)return;
         if(parsedText!==q('text').value.trim()||parsedDate!==today()){parse();q('status').textContent='Текст или дата изменились. Проверьте новый результат.';return;}
-        const selected=[...q('preview').querySelectorAll('input:checked')].map(x=>plan[Number(x.dataset.smartChoice)]).filter(Boolean);
+        const selected=[...q('preview').querySelectorAll('input:checked')].map(x=>{
+          const a=plan[Number(x.dataset.smartChoice)];
+          const destination=x.closest?.('label')?.querySelector('[data-smart-destination]')?.value;
+          return a?.type==='unknown'&&destination==='task'?{type:'task',source:a.source,title:a.source,date:parsedDate,start:null,end:null}:a;
+        }).filter(Boolean);
         if(!selected.length)return;
         applied=true;q('apply').disabled=true;
         try{const result=applySmartActions(selected);close();toast(`Сохранено: ${result.count}${result.skipped?' · пропущено (уже выполнено или есть запись): '+result.skipped:''}`);}

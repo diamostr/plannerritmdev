@@ -645,7 +645,12 @@ html.animation[data-animation-phase=evening]{--surface:25 24 39;--card:38 35 53;
 .animation .an-hero{padding-bottom:126px;min-height:308px}
 .animation .an-garden.an-mixed-garden{height:106px;bottom:10px;display:flex;align-items:flex-end;justify-content:space-evenly;gap:2px;overflow:hidden;isolation:isolate}
 .animation .an-mixed-garden>.an-tree{height:auto;width:84px;max-width:84px;max-height:96px;flex:0 1 84px;min-width:0;filter:drop-shadow(0 3px 2px #0002)}
-.animation .an-mixed-garden>.an-task-bloom{height:auto;width:35px;max-width:35px;max-height:55px;min-width:0;flex:0 1 35px;margin-bottom:4px;filter:drop-shadow(0 2px 2px #0002);animation:an-sway 5s ease-in-out infinite}
+.animation .an-mixed-garden>.an-garden-flower{display:flex;align-items:flex-end;justify-content:center;appearance:none;background:transparent;border:0;padding:0;width:35px;max-width:35px;min-width:0;flex:0 1 35px;margin-bottom:4px;pointer-events:auto;cursor:pointer}
+.animation .an-garden-flower>.an-task-bloom{height:auto;width:100%;max-width:35px;max-height:55px;min-width:0;filter:drop-shadow(0 2px 2px #0002);animation:an-sway 5s ease-in-out infinite}
+.animation .an-garden-flower:hover>.an-task-bloom{filter:drop-shadow(0 0 4px #fff9)}
+.animation .an-garden-flower:focus-visible,.animation .an-garden-completed:focus-visible{outline:2px solid #fff;outline-offset:1px;border-radius:5px}
+.animation .an-garden-count{z-index:1}
+.animation .an-garden-completed{pointer-events:auto;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 .animation .an-garden-earned{position:absolute;right:10px;top:10px;display:grid;place-items:center;color:var(--an-habit-accent);height:34px;width:34px;border-radius:50%;background:rgb(var(--card)/.45);pointer-events:none}
 .animation .an-tree-crown{transform-origin:50px 105px}
 .animation .an-tree-fresh .an-tree-crown{animation:an-tree-grow .7s cubic-bezier(.2,.75,.3,1)}
@@ -682,9 +687,9 @@ html.animation[data-animation-phase=evening]{--surface:25 24 39;--card:38 35 53;
 .animation .an-kanban-reward{display:flex;align-items:center;justify-content:flex-end;gap:5px;height:35px;color:var(--an-habit-accent);font-size:11px}
 .animation .an-kanban-reward svg{height:35px;width:23px}
 .animation .an-task-text:focus-visible{outline:2px solid rgb(var(--primary));outline-offset:2px;border-radius:5px}
-@container (max-width:800px){.animation .an-hero{padding-bottom:112px}.animation .an-garden.an-mixed-garden{height:91px}.animation .an-mixed-garden>.an-tree{max-height:82px}.animation .an-mixed-garden>.an-task-bloom{max-height:48px}}
+@container (max-width:800px){.animation .an-hero{padding-bottom:112px}.animation .an-garden.an-mixed-garden{height:91px}.animation .an-mixed-garden>.an-tree{max-height:82px}.animation .an-garden-flower>.an-task-bloom{max-height:48px}}
 @container (max-width:480px){.animation .an-habit-grid,.animation .an-task-list .an-task-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.animation .an-habit-tree{width:59px;height:72px}.animation .an-task-flower{width:34px;height:54px}.animation .an-task-text.an-task-earned{padding-right:29px}.animation .an-habit{min-height:132px}}
-@media (prefers-reduced-motion:reduce){.animation .an-tree-crown,.animation .an-mixed-garden>.an-task-bloom{animation:none!important}.animation .an-growth-bar i{transition:none}}
+@media (prefers-reduced-motion:reduce){.animation .an-tree-crown,.animation .an-garden-flower>.an-task-bloom{animation:none!important}.animation .an-growth-bar i{transition:none}}
 /* Keep the tree entirely above the label, even for long habit names. */
 .animation .an-habit:not(.an-task-card)>.an-check{margin-bottom:40px}
 .animation .an-habit:not(.an-task-card) .an-habit-tree{height:76px}

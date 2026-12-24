@@ -23,18 +23,19 @@ test('real Today view keeps original themes intact and uses existing store data 
     assert.ok(html.indexOf('data-act="quick-capture"') < html.indexOf('Сад привычек'));assert.ok(html.indexOf('data-act="voice-note"') < html.indexOf('Сад привычек'));
     assert.doesNotMatch(html,/Главные 3|today-mood|Благодарность дня/);assert.match(html,/Задачи на сегодня/);assert.match(html,/Расписание/);
     assert.match(html,/5\/20 стр\./);assert.match(html,/1 из 2 привычек/);assert.match(html,/data-act="water-add"/);assert.match(html,/data-tree-stage="1"/);assert.match(html,/data-tree-stage="0"/);
-    assert.match(html,/an-task-grid/);assert.match(html,/an-task-card an-done/);assert.match(html,/an-task-bloom/);assert.match(html,/Цветок получен/);
+    assert.match(html,/an-task-grid/);assert.doesNotMatch(html,/an-task-card an-done/);assert.match(html,/an-task-bloom/);
     // All reward flowers are in the same garden as the habit trees, rather
     // than in a second row or duplicated as large illustrations on Today cards.
-    const garden = source => source.match(/<div class="an-garden an-mixed-garden" aria-hidden="true">([\s\S]*?)<\/div>/)?.[1]||'';
+    const garden = source => source.match(/<div class="an-garden an-mixed-garden" aria-label="Общий сад привычек и выполненных задач">([\s\S]*?)<\/div>/)?.[1]||'';
     const plants = source => [...garden(source).matchAll(/<svg class="(an-tree[^"]*|an-plant an-bloom an-task-bloom[^"]*)"/g)].map(m=>m[1].startsWith('an-tree')?'tree':'flower');
     assert.deepEqual(plants(html),['tree','flower','tree']);
     assert.doesNotMatch(html,/an-tree-row|an-flower-row|class="an-task-flower"/);
     assert.equal((html.match(/an-task-bloom/g)||[]).length,1);
-    assert.match(html,/class="an-garden-earned"/);
-    assert.match(html,/Цветок получен · в саду/);
+    assert.doesNotMatch(html,/class="an-garden-earned"|Цветок получен · в саду/);
+    assert.match(garden(html),/class="an-garden-flower" data-ctx="task-b" data-act="open-task-modal" data-id="task-b"/);
+    assert.match(html,/data-act="garden-completed"/);
     assert.match(html,/Готово &lt;x&gt;/);assert.doesNotMatch(html,/Готово <x>/);
-    assert.match(html,/aria-label="Вернуть задачу: Готово &lt;x&gt;"/);
+    assert.match(garden(html),/aria-label="Выполнено: Готово &lt;x&gt;"/);
     assert.match(html,/data-id="task-a" aria-label="Выполнить задачу/);
     assert.match(html,/class="an-upper an-today-zones"/);assert.match(html,/class="an-main-zones"/);
     assert.match(html,/aria-label="Сад привычек"/);assert.match(html,/class="an-water an-day-side"/);
@@ -43,9 +44,9 @@ test('real Today view keeps original themes intact and uses existing store data 
     const zones = source => [...source.matchAll(/data-task-zone="(open|done)"[^>]*>([\s\S]*?)<\/section>/g)].map(m=>[m[1],m[2]]);
     let [pending,completed]=zones(html);
     assert.equal(pending[0],'open'); assert.match(pending[1],/К выполнению/);assert.match(pending[1],/task-a/);assert.doesNotMatch(pending[1],/task-b|an-task-bloom/);
-    assert.equal(completed[0],'done');assert.match(completed[1],/Выполнено · цветы/);assert.match(completed[1],/task-b/);assert.match(completed[1],/an-garden-earned/);assert.doesNotMatch(completed[1],/an-task-bloom/);assert.doesNotMatch(completed[1],/task-a/);
+    assert.equal(completed,undefined);assert.doesNotMatch(html,/Выполнено · цветы|Завершённые задачи появятся здесь|За каждую выполненную задачу/);
     S.db.tasks.get('task-a').status='done';S.db.tasks.get('task-a').doneAt=Date.now();
-    [pending,completed]=zones(view.html());assert.match(pending[1],/Все задачи выполнены/);assert.match(completed[1],/task-a/);assert.equal(plants(view.html()).filter(t=>t==='flower').length,2);
+    [pending,completed]=zones(view.html());assert.match(pending[1],/Все задачи выполнены/);assert.equal(completed,undefined);assert.match(garden(view.html()),/data-ctx="task-a"/);assert.equal(plants(view.html()).filter(t=>t==='flower').length,2);
     S.db.tasks.get('task-a').status='planned';S.db.tasks.get('task-a').doneAt=null;
     assert.deepEqual(plants(view.html()),['tree','flower','tree']);
     // No arbitrary 32-flower truncation. Large daily reward counts and empty

@@ -340,10 +340,11 @@ export function taskContextMenu(t, x, y) {
   const set = (ch) => { Object.assign(t, ch); S.put('tasks', t); };
   const cols = S.settings().columns;
   const prios = [[3, 'Высокая'], [2, 'Средняя'], [1, 'Низкая'], [0, 'Обычная']];
-  menu(null, [
+  return menu(null, [
     { header: t.title.length > 40 ? t.title.slice(0, 40) + '…' : t.title },
     { icon: 'edit', label: 'Открыть и редактировать', onClick: () => { if (location.hash.includes('tasks')) setUI({ openTask: t.id }); else taskModal({ id: t.id }); } },
     { icon: S.isDone(t) ? 'undo' : 'task_alt', label: S.isDone(t) ? 'Вернуть в работу' : 'Отметить выполненной', onClick: () => S.toggleTask(t.id) },
+    { icon: 'delete', label: 'Удалить задачу', danger: true, onClick: () => deleteTask(t.id) },
     '-', { header: 'Важность' },
     ...prios.map(([v, n]) => ({ icon: 'flag', label: n, check: (+t.priority || 0) === v, onClick: () => set({ priority: v }) })),
     '-', { header: 'Срок' },
@@ -357,7 +358,6 @@ export function taskContextMenu(t, x, y) {
     { icon: 'timer', label: 'Фокус на задаче', onClick: () => { timer.setTask(t.id); timer.setMode('focus'); timer.start(); navigate('focus'); } },
     { icon: 'folder', label: 'Перенести в проект…', onClick: () => menu(null, [{ header: 'Проект' }, { icon: 'inbox', label: 'Без проекта', check: !t.projectId, onClick: () => set({ projectId: '' }) }, ...S.projects().map(p => ({ dot: p.color, label: p.name, check: t.projectId === p.id, onClick: () => set({ projectId: p.id }) }))], { x, y }) },
     { icon: 'content_copy', label: 'Дублировать', onClick: () => { const c = JSON.parse(JSON.stringify(t)); delete c.id; c.title += ' (копия)'; c.createdAt = 0; S.put('tasks', c); } },
-    '-', { icon: 'delete', label: 'Удалить', danger: true, onClick: () => deleteTask(t.id) },
   ], { x, y });
 }
 document.addEventListener('contextmenu', (e) => {

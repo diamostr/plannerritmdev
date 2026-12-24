@@ -73,6 +73,10 @@ const unknown=(source,reason='Не удалось однозначно разо�
 function parseClause(source,habits,base){
   // Negative/future/conditional statements must never check off a habit.
   let {date,rest,explicit}=extractDate(source,base);
+  if(!explicit){
+    const tailDate=/\s+(сегодня|завтра|послезавтра|вчера)$/iu.exec(rest);
+    if(tailDate){const parsed=extractDate(tailDate[1]+' x',base);date=parsed.date;rest=rest.slice(0,tailDate.index).trim();explicit=true;}
+  }
   if(!validDate(date))return unknown(source,'Неверная дата.');
   let lower=normalize(rest);
   const exact=/^(?:отметь|выполнил[а]?)\s+привычку\s+(.+)$/iu.exec(rest);
@@ -101,6 +105,10 @@ function parseClause(source,habits,base){
     rest=rest.slice(prefix[0].length);
     if(!explicit){const d=extractDate(rest,base);date=d.date;rest=d.rest;explicit=d.explicit;}
   }
+  if(!explicit){
+    const nearTime=/\s+(сегодня|завтра|послезавтра|вчера)(?=\s+(?:в|с)\s+\d|$)/iu.exec(rest);
+    if(nearTime){const parsed=extractDate(nearTime[1]+' x',base);date=parsed.date;rest=(rest.slice(0,nearTime.index)+rest.slice(nearTime.index+nearTime[0].length)).trim();explicit=true;}
+  }
   if(!validDate(date))return unknown(source,'Неверная дата.');
   const tpat='(?:с|в)\\s+('+NUM+')(?::(\\d{2}))?(?:\\s+(?:час(?:а|ов)?))?(?:\\s+(утра|дня|вечера|ночи))?(?:\\s+(?:до|[-–])\\s*('+NUM+')(?::(\\d{2}))?(?:\\s+(утра|дня|вечера|ночи))?)?';
   const tail=new RegExp('\\s+'+tpat+'$','iu').exec(rest);
@@ -113,11 +121,14 @@ function parseClause(source,habits,base){
     rest=(tail?rest.slice(0,time.index):rest.slice(time[0].length)).trim();
   }
   // Do not interpret past-tense health logs with unknown quantities as calendar items.
-  if(/^(?:не\s|выпил|пил[а]?\s|прочитал|читал|медитировал|(?:по)?тренировал|сделал|провел|спал|прошел|съел)/iu.test(rest))return unknown(source,'Не удалось сопоставить запись с трекером.');
-  if(!forced&&!explicit&&!start)return unknown(source);
+  if(/^(?:не\s+(?!забыть(?:\s|$))|выпил|пил[а]?\s|прочитал|читал|медитировал|(?:по)?тренировал|сделал|провел|спал|прошел|съел)/iu.test(rest))return unknown(source,'Не удалось сопоставить запись с трекером.');
+  // Plain actionable phrases (infinitives/imperatives) are today's tasks.
+  // Never turn unsupported completed-health statements or free-form notes into tasks.
+  const actionable=/^(?:(?:надо|нужно|необходимо|стоит)\s+|(?:не\s+)?забыть\s+)?(?:[а-яё]+(?:ать|ять|еть|ить|уть|ыть|оть|сти|зти|чь)(?:ся|сь)?|(?:позвони|напиши|пропиши|добавь|забей|сделай|купи|подготовь|прочитай|отправь|проверь|обнови|закажи|заполни|сохрани|найди|оплати|запиши|открой|закрой|собери|разбери|запланируй))(?=\s|$)/iu.test(rest);
+  if(!forced&&!explicit&&!start&&!actionable)return unknown(source);
   const title=rest.replace(/^[:\s-]+|[:\s-]+$/g,'').trim();
   if(!title||title.length>300)return unknown(source,'Уточните название.');
-  const type=forced||(start?'event':'task');
+  const type=forced||(actionable?'task':start?'event':'task');
   return {type,source,title,date,start,end};
 }
 export function parseSmartInput(raw,{habits=[],date}={}){

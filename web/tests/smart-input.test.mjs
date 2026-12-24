@@ -16,6 +16,15 @@ test('mixed spoken Russian commands and compound numbers',()=>{
   assert.deepEqual(parse('выпил два стакана воды прочитал 20 страниц завтра стоматолог в 10').map(a=>a.type),['habit','habit','event']);
   assert.deepEqual([p[2].date,p[2].start,p[2].end],['2026-12-25','10:00','11:00']);
 });
+test('two unqualified tasks from reported regression go to Today, water remains a tracker',()=>{
+  const p=parse('прописать 1 сетап. забить 5 книг в черновики. выпил 1 стакан воды');
+  assert.deepEqual(p.map(a=>a.type),['task','task','habit']);
+  assert.deepEqual(p.slice(0,2).map(a=>[a.title,a.date,a.start]),[['прописать 1 сетап',date,null],['забить 5 книг в черновики',date,null]]);
+  assert.equal(p[2].value,1);
+  assert.equal(parse('прописать сетап завтра в 10')[0].date,'2026-12-25');
+  assert.equal(parse('написать статью в 10')[0].type,'task');
+  assert.equal(parse('идея для книги')[0].type,'unknown');
+});
 test('meditation and training mark existing binary habits, no invented records',()=>{
   const p=parse('медитировал; потренировался');
   assert.deepEqual(p.map(a=>[a.id,a.mode,a.value]),[['med','complete',1],['gym','complete',1]]);
@@ -61,8 +70,11 @@ test('apply uses existing records, caps water, keeps binary complete, prevents d
     assert.deepEqual(task.scheduled,{date:'2026-12-25',start:'12:00',duration:60});
     assert.equal(store.all('tasks').find(t=>t.status==='idea').description,'идея для книги');
     assert.deepEqual(applySmartActions(p.slice(0,4),store),{count:0,skipped:4});
+        const newTasks=parse('прописать 1 сетап. забить 5 книг в черновики');
+    assert.deepEqual(applySmartActions(newTasks,store),{count:2,skipped:0});
+    assert.equal(store.all('tasks').filter(t=>t.due===date&&t.status==='planned').length,2);
     maps.habits.get('water').unit='мл';
-    assert.throws(()=>applySmartActions(p,store),/изменилась/);assert.equal(maps.tasks.size,2);
+    assert.throws(()=>applySmartActions(p,store),/изменилась/);assert.equal(maps.tasks.size,4);
   }finally{globalThis.setInterval=oldSI;}
 });
 test('preview is read-only until selected actions are confirmed, cancellation leaves data intact',async()=>{
@@ -75,7 +87,7 @@ test('preview is read-only until selected actions are confirmed, cancellation le
     const elements={}; const node=(s)=>elements[s]??=make();
     const preview=node('[data-smart-preview]');let choices=[];
     Object.defineProperty(preview,'innerHTML',{set(html){choices=[...html.matchAll(/data-smart-choice="(\d+)"\s*(checked)?/g)].map(m=>({dataset:{smartChoice:m[1]},checked:!!m[2]}));}});
-    preview.querySelectorAll=s=>s==='input:checked'?choices.filter(c=>c.checked):choices;
+    preview.querySelectorAll=s=>s==='input:checked'?choices.filter(c=>c.checked):s==='input'?choices:[];
     preview.querySelector=s=>preview.querySelectorAll(s)[0]||null;
     return {querySelector(sel){return sel==='[autofocus]'?null:node(sel);}};
   }

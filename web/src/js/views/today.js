@@ -25,7 +25,7 @@ function scheduleCard(k) {
     if (!nowPlaced && toMin(it.start) > now) { rows.push(`<div class="flex items-center gap-3 py-1"><span class="w-12 text-[12px] font-mono text-now">${toHM(now)}</span><div class="flex-1 relative h-px bg-now"><span class="absolute -left-1 -top-[3px] w-[7px] h-[7px] rounded-full bg-now"></span></div></div>`); nowPlaced = true; }
     const past = toMin(it.end) < now;
     rows.push(`<div class="flex gap-3 py-1 ${past ? 'opacity-60' : ''}"><span class="w-12 text-[12px] font-mono text-muted pt-2">${it.start}</span>
-      <div class="flex-1 rounded border-l-[3px] b-${it.color} t-${it.color} px-3 py-2 cursor-pointer hover:brightness-[.98]" data-act="${it.kind === 'event' ? 'open-event' : 'open-task-modal'}" data-id="${it.id}">
+      <div class="flex-1 rounded border-l-[3px] b-${it.color} t-${it.color} px-3 py-2 cursor-pointer hover:brightness-[.98]" data-act="${it.kind === 'event' ? 'open-event' : 'open-task-modal'}" data-id="${esc(it.id)}"${it.kind==='task'?` data-ctx="${esc(it.id)}"`: ''}>
         <div class="flex items-center justify-between gap-2"><span class="text-title truncate ${it.done ? 'line-through opacity-70' : ''}">${esc(it.title)}</span>${it.online ? ic('videocam', 'text-[18px]') : it.kind === 'task' ? ic('task_alt', 'text-[16px] opacity-60') : ''}</div>
         <div class="text-label opacity-80">${it.start} – ${it.end}${it.projectId && S.project(it.projectId) ? ' · ' + esc(S.project(it.projectId).name) : ''}</div></div></div>`);
   }
@@ -154,7 +154,8 @@ function mixedGarden(trees, completedTasks) {
   const slots=Array.from({length:trees.length+1},()=>[]);
   completedTasks.forEach((t,i)=>{
     const slot=Math.min(slots.length-1,Math.floor((i+.5)*slots.length/completedTasks.length));
-    slots[slot].push(taskFlowerSvg(t.id,Date.now()-(t.doneAt||0)<1500));
+    const title=esc(t.title),id=esc(t.id);
+    slots[slot].push(`<button type="button" class="an-garden-flower" data-ctx="${id}" data-act="open-task-modal" data-id="${id}" title="${title}" aria-label="Выполнено: ${title}">${taskFlowerSvg(t.id,Date.now()-(t.doneAt||0)<1500)}</button>`);
   });
   return slots.map((flowers,i)=>flowers.join('')+(trees[i]?.svg||'')).join('');
 }
@@ -167,11 +168,10 @@ function animationTasksCard(k, list) {
     ${items.length?`<div class="an-habit-grid an-task-grid">${items.map(t=>animationTaskCard(t,{openAct:'open-task',gardenReward:true})).join('')}</div>`:`<p class="an-zone-empty">${empty}</p>`}
   </section>`;
   return `<section class="card an-habits an-tasks">
-    <div class="an-card-head"><div><h3>Задачи на сегодня</h3><p>За каждую выполненную задачу — новый цветок в саду выше</p></div><span class="an-caption">${done.length} из ${list.length} выполнено</span></div>
+    <div class="an-card-head"><div><h3>Задачи на сегодня</h3></div><span class="an-caption">${done.length} из ${list.length} выполнено</span></div>
     <div class="h-2 rounded-full bg-subtle overflow-hidden mb-4" role="progressbar" aria-label="Задачи на сегодня" aria-valuemin="0" aria-valuemax="${Math.max(1,list.length)}" aria-valuenow="${done.length}"><div class="h-full bg-primary rounded-full transition-all" style="width:${list.length?done.length/list.length*100:0}%"></div></div>
     <div class="an-task-zones" data-keep-scroll="tasks">
       ${zone(open.sort(byPriority),'open','К выполнению','checklist',list.length?'Все задачи выполнены.':'На сегодня задач нет. Добавьте первую ✨')}
-      ${zone(done.sort((a,b)=>(b.doneAt||0)-(a.doneAt||0)),'done','Выполнено · цветы в саду','local_florist','Завершённые задачи появятся здесь, а цветы — в саду выше.')}
     </div>
     <form class="flex items-center gap-2 border-t border-line pt-3 mt-3" data-today-add>
       ${ic('add','text-muted text-[20px]')}<input class="flex-1 min-w-0 bg-transparent outline-none text-body placeholder:text-muted" placeholder="Добавить задачу на сегодня" name="t" data-refocus="today-add">
@@ -194,8 +194,8 @@ function animationToday(k, s, tasksN, evN) {
         <div class="an-hero-controls"><div class="an-modes" aria-label="Время суток">${phaseControl}</div><div class="an-hero-meta">${dateChip(k)}${weatherMini()}</div></div>
       </div>
       <div class="an-quick"><button data-act="quick-capture" class="an-quick-btn">${ic('edit_note', 'text-[21px]')}Быстрая заметка</button><button data-act="voice-note" class="an-quick-btn">${ic('mic', 'text-[21px]')}Голосовая заметка</button></div>
-      <div class="an-garden an-mixed-garden" aria-hidden="true">${mixedGarden(trees,completedTasks)}</div>
-      <div class="an-garden-count">${done} из ${hs.length} привычек · ${completedTasks.length} ${plural(completedTasks.length,'цветок','цветка','цветов')}</div>
+      <div class="an-garden an-mixed-garden" aria-label="Общий сад привычек и выполненных задач">${mixedGarden(trees,completedTasks)}</div>
+      <div class="an-garden-count">${done} из ${hs.length} привычек · ${completedTasks.length?`<button type="button" class="an-garden-completed" data-act="garden-completed" title="Посмотреть выполненные задачи" aria-label="Выполненные задачи: ${completedTasks.length}">${completedTasks.length} ${plural(completedTasks.length,'цветок','цветка','цветов')}</button>`:'0 цветов'}</div>
     </section>
     ${smartInputBar()}
     <div class="an-upper an-today-zones">
@@ -256,6 +256,10 @@ export default {
 
 // ---------- actions ----------
 act('animation-mode', el => { const s = S.settings(); const v = el.dataset.v; if (v !== 'auto' && !ANIMATION_PHASES.some(p=>p.id===v)) return; s.animationMode = v; applyAnimationPhase(document.documentElement, s.theme, v); S.put('settings', s); });
+act('garden-completed', (el) => {
+  const done=animationTasksForDay(today()).filter(S.isDone).sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));
+  if(done.length)menu(el,[{header:'Выполненные задачи'},...done.map(t=>({icon:'local_florist',label:t.title,onClick:()=>taskModal({id:t.id})}))],{align:'right'});
+});
 act('toggle-task', (el) => S.toggleTask(el.dataset.id));
 act('open-task', (el) => { setUI({ openTask: el.dataset.id }); navigate('tasks'); });
 act('open-task-modal', (el) => taskModal({ id: el.dataset.id }));
