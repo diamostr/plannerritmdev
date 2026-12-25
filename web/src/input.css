@@ -725,3 +725,77 @@ html.animation[data-animation-phase=evening]{--surface:25 24 39;--card:38 35 53;
   .animation .an-task-flower{width:59px;height:67px}
 }
 @container(max-width:340px){.animation .an-habit-grid,.animation .an-task-list .an-task-grid{grid-template-columns:1fr}}
+
+/* Atlas — original light editorial planner, isolated from all previous themes. */
+html.atlas{--surface:244 244 240;--card:255 254 250;--sidebar:255 254 250;--subtle:237 237 231;--ink:29 42 64;--muted:95 107 119;--outline:160 171 179;--line:223 226 225;--primary:69 90 164;--on-primary:255 255 255;--primary-c:224 228 250;--on-primary-c:41 56 101;color-scheme:light}
+.atlas body{background:rgb(var(--surface))}
+.atlas #app aside.bg-sidebar{border-right:1px solid #dfdfd7;background:#fffefa}
+.atlas .nav-item{border-radius:12px;height:40px;font-weight:500}
+.atlas .nav-item.on{background:#e7e8fa;color:#353e87;border-color:transparent;box-shadow:none}
+.atlas .nav-item.on .ms{color:#5557a4}
+.atlas #app header{background:rgb(var(--surface)/.95)}
+.atlas .card{border-radius:19px;box-shadow:0 4px 14px rgb(34 45 67/.035);border-color:#e1e3de}
+.atlas .h-title{font-weight:700;letter-spacing:-.035em;font-size:18px}
+.atlas .btn-primary{background:#454f9d}
+.atlas .btn-ghost,.atlas .inp,.atlas .seg{border-radius:11px}
+.atlas .theme-card{border-radius:13px}
+.atlas .atlas-today{padding:24px;display:grid;gap:17px;max-width:1510px;margin:0 auto}
+.atlas .atlas-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.88fr);min-height:218px;border-radius:24px;overflow:hidden;background:#243354;color:#fffaf1;box-shadow:0 12px 24px rgb(27 43 72/.09);position:relative}
+.atlas .atlas-hero-text{padding:25px 28px;min-width:0;position:relative;z-index:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.atlas .atlas-eyebrow{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#e5e5ec}
+.atlas .atlas-phase-dot{width:8px;height:8px;flex:none;background:#f7c78f;border-radius:50%;box-shadow:0 0 0 4px #f7c78f24}
+.atlas .atlas-hero h2{font-family:'Playfair Display',Georgia,serif;font-size:clamp(28px,3.1vw,43px);font-weight:500;line-height:1.13;margin:10px 0 9px;letter-spacing:-.035em;overflow-wrap:anywhere}
+.atlas .atlas-hero p{font-size:13px;color:#d9e2f0;line-height:1.5}
+.atlas .atlas-hero-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+.atlas .atlas-note-btn{display:flex;align-items:center;gap:6px;padding:8px 11px;border-radius:10px;background:#ffffff19;color:white;border:1px solid #ffffff40;font-weight:600;font-size:12px}
+.atlas .atlas-note-btn:hover{background:#ffffff32}
+.atlas .atlas-hero-art{min-width:0;min-height:218px;position:relative;overflow:hidden}
+.atlas .atlas-landscape{width:100%;height:100%;position:absolute;inset:0;object-fit:cover;display:block}
+.atlas .atlas-hero-art:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#243354 0%,transparent 21%);pointer-events:none}
+.atlas .atlas-hero-date{position:absolute;right:12px;top:12px;z-index:4;color:#25304b;background:#fffef5dd;border-radius:23px;padding:8px 12px;display:flex;align-items:center;gap:5px;font-weight:600;font-size:12px}
+.atlas .atlas-birds{animation:atlasFly 12s ease-in-out infinite alternate;transform-origin:50% 50%}
+@keyframes atlasFly{to{transform:translate(9px,-3px)}}
+.atlas .atlas-metrics{display:grid;grid-template-columns:1.23fr 1fr 1fr 1.1fr;gap:12px}
+.atlas .atlas-metric{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;min-height:116px;padding:15px;border-radius:19px;border:1px solid #ffffff80;color:#2b3452;text-decoration:none;overflow:hidden}
+.atlas .atlas-metric>div{min-width:0}
+.atlas a.atlas-metric:hover{filter:brightness(.97);cursor:pointer}
+.atlas .atlas-progress{background:#e9e4f7}
+.atlas .atlas-tasks-metric{background:#e5edf9}
+.atlas .atlas-habits-metric{background:#dfeee1}
+.atlas .atlas-next-metric{background:#f8e6d6}
+.atlas .atlas-kicker{display:block;font-size:11px;font-weight:800;letter-spacing:.055em;text-transform:uppercase}
+.atlas .atlas-number{display:block;font-family:'Playfair Display',Georgia,serif;font-size:33px;font-weight:600;line-height:1.15;white-space:nowrap;margin:6px 0 3px;letter-spacing:-.04em}
+.atlas .atlas-number small{font-family:Manrope,sans-serif;font-size:15px;font-weight:600;color:#535d72;letter-spacing:0;margin-left:2px}
+.atlas .atlas-metric-caption{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#44566a}
+.atlas .atlas-progress-ring{width:66px;height:66px;flex:none}
+.atlas .atlas-metric-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:15px;background:#ffffff80;color:#4d648d;flex:none}
+.atlas .atlas-habits-metric .atlas-metric-icon{color:#4a8061}
+.atlas .atlas-next-metric .atlas-metric-icon{color:#ab7150}
+.atlas .atlas-next-time{font-size:26px}
+.atlas .atlas-smart .card{border-radius:16px}
+.atlas .atlas-workspace{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:17px;align-items:start}
+.atlas .atlas-primary,.atlas .atlas-secondary,.atlas .atlas-wellbeing{display:grid;gap:17px;min-width:0;align-content:start}
+.atlas .atlas-workspace .card{min-width:0}
+.atlas .atlas-workspace .card.min-h-\[380px\]{min-height:315px;max-height:470px}
+.atlas .atlas-primary .card:first-child .h-2{height:6px;background:#e6e6f0}
+.atlas .atlas-journal-link{display:flex;justify-content:space-between;align-items:center;background:#263655;color:#fffaf2;padding:15px 21px;border-radius:18px}
+.atlas .atlas-journal-link>span{display:flex;align-items:center;gap:14px}
+.atlas .atlas-journal-link strong,.atlas .atlas-journal-link small{display:block}
+.atlas .atlas-journal-link small{color:#ccd7e9;margin-top:3px}
+.atlas .atlas-journal-link:hover{background:#324161}
+@container(max-width:930px){.atlas .atlas-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.atlas .atlas-workspace{grid-template-columns:1fr}.atlas .atlas-today{padding:17px;gap:13px}.atlas .atlas-hero-text{padding:20px}}
+@container(max-width:550px){.atlas .atlas-today{padding:12px;gap:11px}.atlas .atlas-hero{grid-template-columns:1fr;min-height:0}.atlas .atlas-hero-text{padding:20px 17px 10px}.atlas .atlas-hero-art{min-height:115px}.atlas .atlas-hero-art:after{background:linear-gradient(180deg,#243354,transparent 35%)}.atlas .atlas-hero h2{font-size:30px}.atlas .atlas-hero-actions{margin-top:13px}.atlas .atlas-metric{padding:12px;min-height:106px;gap:4px}.atlas .atlas-metric-icon{width:30px;height:30px}.atlas .atlas-metric-icon .ms{font-size:21px!important}.atlas .atlas-progress-ring{width:44px;height:44px}.atlas .atlas-number{font-size:27px}.atlas .atlas-next-time{font-size:20px}.atlas .atlas-metric-caption{font-size:11px}.atlas .atlas-workspace,.atlas .atlas-primary,.atlas .atlas-secondary,.atlas .atlas-wellbeing{gap:11px}.atlas .atlas-workspace .card{padding:14px}.atlas .atlas-workspace .grid-cols-2{grid-template-columns:1fr}.atlas .atlas-hero-date{right:5px;top:5px}}
+@container(max-width:320px){.atlas .atlas-metric-icon,.atlas .atlas-progress-ring{display:none}.atlas .atlas-kicker{font-size:10px}}
+@media(prefers-reduced-motion:reduce){.atlas .atlas-birds{animation:none}}
+.atlas .atlas-sport-hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);align-items:center;border-radius:24px;background:linear-gradient(120deg,#273758,#3c4c71);color:#fffbf3;padding:24px 28px;gap:14px;overflow:hidden}
+.atlas .atlas-sport-copy{min-width:0}
+.atlas .atlas-sport-hero h2{font-family:'Playfair Display',Georgia,serif;font-size:33px;font-weight:500;margin:8px 0;letter-spacing:-.035em}
+.atlas .atlas-sport-value{font-size:29px;font-weight:700;line-height:1.3}.atlas .atlas-sport-value small{font-size:15px;font-weight:500;color:#d9e3f0}
+.atlas .atlas-sport-hero p{color:#dae4ec;font-size:13px;margin-top:4px}
+.atlas .atlas-sport-goal{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:12px;margin-top:15px}
+.atlas .atlas-sport-goal button{border-radius:8px;padding:5px;background:#ffffff23;display:inline-flex;align-items:center;gap:5px}
+.atlas .atlas-sport-goal button:hover{background:#ffffff38}
+.atlas .atlas-sport-goal .atlas-sport-add{padding:7px 10px;margin-left:4px;font-weight:600}
+.atlas .atlas-track{width:100%;max-height:220px}
+@container(max-width:650px){.atlas .atlas-sport-hero{grid-template-columns:1fr;padding:18px}.atlas .atlas-track{max-height:170px}.atlas .atlas-sport-hero h2{font-size:28px}}
+@media(max-width:759px){.atlas.touch body{min-width:0}.atlas.touch #app header{padding-left:10px;padding-right:10px;gap:5px}.atlas.touch #app header h1{font-size:17px}.atlas.touch #app header>div:last-child{gap:2px}.atlas.touch #app header .icon-btn{min-width:32px;min-height:36px;width:32px;height:36px}.atlas.touch .atlas-note-btn{min-height:42px}}

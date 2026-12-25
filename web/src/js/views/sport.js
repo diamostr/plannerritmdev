@@ -58,6 +58,26 @@ function statTile(icon, label, value, sub, color = 'primary') {
     <div class="min-w-0"><div class="text-label text-muted">${label}</div><div class="text-h2 font-mono leading-6">${value}</div>${sub ? `<div class="text-[11px] text-muted truncate">${sub}</div>` : ''}</div></div>`;
 }
 
+function atlasSportHero(wc,g,ws) {
+  const progress=Math.max(0,Math.min(1,wc/Math.max(g,1))), weekMinutes=logs().filter(l=>l.date>=ws&&l.date<addDays(ws,7)).reduce((a,l)=>a+(+l.minutes||0),0);
+  const route='M125 39 H262 A51 51 0 0 1 262 141 H125 A51 51 0 0 1 125 39 Z';
+  return `<section class="atlas-sport-hero" aria-label="Прогресс тренировок за неделю"><div class="atlas-sport-copy">
+    <div class="atlas-eyebrow"><span class="atlas-phase-dot"></span> Тренировки · эта неделя</div>
+    <h2>В своём темпе.</h2><div class="atlas-sport-value">${wc}<small> / ${g} тренировок</small></div>
+    <p>${weekMinutes} мин движения · ${wc>=g?'Недельная цель выполнена':`Ещё ${g-wc} ${plural(g-wc,'тренировка','тренировки','тренировок')} до цели`}</p>
+    <div class="atlas-sport-goal"><span>Цель в неделю</span><button data-act="sp-goal" data-d="-1" title="Уменьшить цель">${ic('remove','!text-[17px]')}</button><b>${g}</b><button data-act="sp-goal" data-d="1" title="Увеличить цель">${ic('add','!text-[17px]')}</button><button data-act="sp-quick" class="atlas-sport-add">${ic('add','!text-[17px]')} Отметить тренировку</button></div>
+    </div><svg class="atlas-track" viewBox="0 0 390 180" role="img" aria-label="Выполнено ${Math.round(progress*100)}% недельной цели">
+    <rect x="50" y="18" width="290" height="144" rx="72" fill="#f1b4a0"/><rect x="58" y="26" width="274" height="128" rx="64" fill="#dc947e"/>
+    <rect x="68" y="36" width="254" height="108" rx="54" fill="none" stroke="#f7ccb9" stroke-width="1.5"/>
+    <rect x="80" y="48" width="230" height="84" rx="42" fill="none" stroke="#f7ccb9" stroke-width="1.5"/>
+    <rect x="92" y="60" width="206" height="60" rx="30" fill="#6f9b91"/>
+    <path d="M110 91h170M195 62v56" stroke="#dce5cf" stroke-width="1" opacity=".6"/><circle cx="195" cy="90" r="17" fill="none" stroke="#dce5cf" opacity=".6"/>
+    <path d="${route}" pathLength="100" stroke="#fff1b7" stroke-width="8" fill="none" stroke-linecap="round" stroke-dasharray="${progress*100} 100"/>
+    <path d="M124 20v32" stroke="#fffaf1" stroke-width="2" stroke-dasharray="4 3"/>
+    <text x="195" y="98" text-anchor="middle" font-family="Manrope, sans-serif" font-weight="700" font-size="22" fill="#f5f2e4">${wc}/${g}</text>
+    </svg></section>`;
+}
+
 function homeHtml() {
   const t = today(), ws = weekStart(t), wc = weekCount(ws), g = weeklyGoal();
   const bs = bodies(), last = bs.filter(b => b.weight).slice(-1)[0], first = bs.filter(b => b.weight)[0];
@@ -79,11 +99,12 @@ function homeHtml() {
       <div class="text-sm2 text-muted max-w-[340px]">Выберите, что хотите прокачать, — я предложу лучшие упражнения. Или возьмите готовую программу: резинки дома, зал или йога.</div>
       <div class="flex gap-2"><button class="btn-primary" data-act="sp-tab" data-t="pick">${ic('tune', 'text-[18px]')}Подобрать упражнения</button><button class="btn-ghost" data-act="sp-tab" data-t="programs">Готовые программы</button></div></div>`;
   return `<div class="flex flex-col gap-5">
+    ${S.settings().theme==='atlas'?atlasSportHero(wc,g,ws):''}
     <div class="flex gap-4 flex-wrap">
-      <div class="card p-4 flex items-center gap-4 flex-[1.4] min-w-[260px] sp-hero">
+      ${S.settings().theme==='atlas'?'':`<div class="card p-4 flex items-center gap-4 flex-[1.4] min-w-[260px] sp-hero">
         ${ring(wc / g, 64, 6, '#A78BFA', `${wc}/${g}`)}
         <div><div class="text-label text-muted">На этой неделе</div><div class="text-h2">${wc >= g ? 'Цель выполнена 🎉' : `Ещё ${g - wc} ${plural(g - wc, 'тренировка', 'тренировки', 'тренировок')}`}</div>
-          <div class="flex items-center gap-1 text-label text-muted mt-0.5">Цель в неделю<button class="icon-btn !w-6 !h-6" data-act="sp-goal" data-d="-1">${ic('remove', 'text-[16px]')}</button><span class="font-mono text-ink">${g}</span><button class="icon-btn !w-6 !h-6" data-act="sp-goal" data-d="1">${ic('add', 'text-[16px]')}</button></div></div></div>
+          <div class="flex items-center gap-1 text-label text-muted mt-0.5">Цель в неделю<button class="icon-btn !w-6 !h-6" data-act="sp-goal" data-d="-1">${ic('remove', 'text-[16px]')}</button><span class="font-mono text-ink">${g}</span><button class="icon-btn !w-6 !h-6" data-act="sp-goal" data-d="1">${ic('add', 'text-[16px]')}</button></div></div></div>`}
       ${statTile('monitor_weight', 'Вес', last ? `${fmtN(last.weight)} кг` : '—', delta != null ? `${delta > 0 ? '+' : ''}${fmtN(delta)} кг с начала` : 'запишите первый замер', 'sky')}
       ${statTile('local_fire_department', 'Серия недель', `${weekStreak()}`, `цель ${g} в неделю`, 'peach')}
       ${statTile('fitness_center', 'Всего тренировок', `${logs().length}`, `${logs().reduce((s, l) => s + (l.minutes || 0), 0)} мин`, 'sage')}

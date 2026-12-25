@@ -7,6 +7,7 @@ export const THEMES = [
   { id: 'kawaii', name: 'Хэлоу, Ника!', icon: 'pets', sw: ['#FFF6F9', '#FFD3E1', '#E83E6C', '#6B2D42'] },
   { id: 'tiffany', name: 'Бирюза', icon: 'diamond', sw: ['#FFFFFF', '#E2F5F3', '#0ABAB5', '#0C1E1D'] },
   { id: 'animation', name: 'Animation', icon: 'local_florist', sw: ['#272e45', '#e9b6aa', '#8eb69d', '#c6b9e8'] },
+  { id: 'atlas', name: 'Атлас', icon: 'explore', sw: ['#192946', '#F6EEDC', '#557FC4', '#DDA587'] },
   { id: 'oldmoney', name: 'Old Money', icon: 'local_library', sw: ['#F5F0E8', '#2F4A3A', '#B8955A', '#2B2620'] },
 ];
 export const themeOf = (id) => THEMES.find(t => t.id === id) || THEMES[0];

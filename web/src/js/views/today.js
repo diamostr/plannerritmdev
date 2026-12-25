@@ -10,6 +10,7 @@ import { ANIMATION_PHASES, animationPhase, applyAnimationPhase, taskFlowerSvg, l
 import '../voice-note.js';
 import { smartInputBar, mountSmartInput } from '../smart-input.js';
 import { animationTasksForDay, animationTaskCard, treeProgress } from '../animation-cards.js';
+import { atlasPhase, atlasProgress, atlasLandscape } from '../atlas-theme.js';
 
 
 function scheduleCard(k) {
@@ -215,6 +216,37 @@ function animationToday(k, s, tasksN, evN) {
   </div>`;
 }
 
+function atlasToday(k, s) {
+  const tasks=S.tasksForDay(k), habits=S.habits().filter(h=>!isWater(h)), progress=atlasProgress(tasks,habits,S.isDone,h=>S.habitDone(h,k));
+  const events=S.itemsForDay(k).filter(i=>!i.allDay&&!i.done&&toMin(i.end)>nowMin()).sort((a,b)=>toMin(a.start)-toMin(b.start));
+  const next=events[0], phase=atlasPhase(), label={"morning":"Утро","day":"День","evening":"Вечер","night":"Ночь"}[phase];
+  const date=parseD(k).toLocaleDateString('ru-RU',{weekday:'long',day:'numeric',month:'long'});
+  const todayGoal=progress.total?progress.done+'/'+progress.total:'—';
+  return `<div class="atlas-today">
+    <section class="atlas-hero" aria-label="Обзор дня"><div class="atlas-hero-text">
+      <div class="atlas-eyebrow"><span class="atlas-phase-dot"></span> ${label} · ${esc(date)}</div>
+      <h2>${greeting()}${s.name?', '+esc(s.name):''}.</h2>
+      <p>${tasks.length-progress.td} ${plural(tasks.length-progress.td,'задача','задачи','задач')} осталось · ${events.length} в расписании</p>
+      <div class="atlas-hero-actions"><button data-act="quick-capture" class="atlas-note-btn">${ic('edit_note','text-[18px]')} Заметка</button><button data-act="voice-note" class="atlas-note-btn">${ic('mic','text-[18px]')} Голосом</button></div>
+    </div><div class="atlas-hero-art">${atlasLandscape(phase)}<button class="atlas-hero-date" data-act="goto-day" data-d="${k}" title="Открыть сегодняшний календарь">${ic('calendar_month','!text-[18px]')} ${parseD(k).getDate()} ${MONTHS_S[parseD(k).getMonth()]}</button></div></section>
+    <section class="atlas-metrics" aria-label="Пульс дня">
+      <div class="atlas-metric atlas-progress"><div><span class="atlas-kicker">Пульс дня</span><strong class="atlas-number">${progress.percent}<small>%</small></strong><span class="atlas-metric-caption">${todayGoal} выполнено</span></div><svg viewBox="0 0 100 100" class="atlas-progress-ring" aria-label="Выполнено ${progress.percent}%"><circle cx="50" cy="50" r="39" stroke="#ddd7ef" stroke-width="12" fill="none"/><circle cx="50" cy="50" r="39" fill="none" stroke="#5557a4" stroke-width="12" stroke-linecap="round" stroke-dasharray="${progress.percent*2.45} 245" transform="rotate(-90 50 50)"/><circle cx="50" cy="50" r="23" fill="#fcfaf5"/><path d="M41 50l6 6 12-13" stroke="#5557a4" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <a data-go="tasks" class="atlas-metric atlas-tasks-metric"><div><span class="atlas-kicker">Задачи</span><strong class="atlas-number">${progress.td}<small>/${tasks.length}</small></strong><span class="atlas-metric-caption">Открыть задачи</span></div><span class="atlas-metric-icon">${ic('checklist','!text-[32px]')}</span></a>
+      <a data-go="habits" class="atlas-metric atlas-habits-metric"><div><span class="atlas-kicker">Привычки</span><strong class="atlas-number">${progress.hd}<small>/${habits.length}</small></strong><span class="atlas-metric-caption">Маленькие шаги</span></div><span class="atlas-metric-icon">${ic('spa','!text-[32px]')}</span></a>
+      <a data-go="calendar" class="atlas-metric atlas-next-metric"><div><span class="atlas-kicker">Следующее</span><strong class="atlas-number atlas-next-time">${next?esc(next.start):'Свободно'}</strong><span class="atlas-metric-caption atlas-next-caption">${next?esc(next.title):'Нет записей впереди'}</span></div><span class="atlas-metric-icon">${ic('calendar_today','!text-[28px]')}</span></a>
+    </section>
+    <div class="atlas-smart">${smartInputBar()}</div>
+    <div class="atlas-workspace"><div class="atlas-primary">
+      ${tasksCard(k)}
+      ${habitsCard(k)}
+    </div><div class="atlas-secondary">
+      ${scheduleCard(k)}
+      <div class="atlas-wellbeing">${waterCard(k)}${timer.active()?focusCard():''}${weekFocusCard()}</div>
+    </div></div>
+    <a data-go="journal" class="atlas-journal-link"><span>${ic('auto_stories','!text-[24px]')}<span><strong>Дневник</strong><small>Место для мыслей и итогов дня</small></span></span>${ic('arrow_forward','!text-[20px]')}</a>
+  </div>`;
+}
+
 export default {
   html() {
     const k = today(), s = S.settings();
@@ -223,6 +255,7 @@ export default {
     const j = S.journalDoc(k);
     const quote = QUOTES[parseD(k).getDate() % QUOTES.length];
     if (s.theme === 'animation') return animationToday(k, s, tasksN, evN);
+    if (s.theme === 'atlas') return atlasToday(k,s);
     return `<div class="p-6 max-w-[1500px] mx-auto grid grid-cols-12 gap-5 fade-in">
       <div class="col-span-12 card px-6 py-4 flex items-center gap-x-6 gap-y-3 flex-wrap today-strip">
         <div class="min-w-0 flex-1">
