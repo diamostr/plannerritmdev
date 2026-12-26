@@ -2,7 +2,7 @@ import * as S from '../store.js';
 import { esc, today } from '../util.js';
 import { act, ic, toast, confirmBox, projectModal } from '../ui.js';
 import * as AI from '../ai.js';
-import { THEMES, themeOf, applyGlass, GLASS_PRESETS, GLASS_DEFAULT_HUE } from '../themes.js';
+import { THEMES, themeOf, applyGlass, GLASS_PRESETS, GLASS_DEFAULT_HUE, SPECTRUM_PRESETS, spectrumHue, spectrumPalette, applySpectrum } from '../themes.js';
 import { avatar, avatarEditor, themeSwatch } from '../profile.js';
 import { MOD, isMac, isWebView } from '../util.js';
 import { checkUpdate, installUpdate, UPD, DEFAULT_REPO } from '../update.js';
@@ -42,7 +42,7 @@ export default {
             <div class="text-label text-muted mt-4">Профиль и тему можно быстро сменить кнопкой с аватаром в правом верхнем углу.</div></div>
         </div>
         <div class="px-6 pb-6"><div class="text-body font-semibold mb-1">Тема оформления</div><div class="text-label text-muted mb-3">Цвета, шрифты и мелкие детали интерфейса</div>
-          <div class="grid grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4 gap-3">${THEMES.map(t => themeSwatch(t, (s.theme || 'light') === t.id)).join('')}</div>${glassPalette(s)}</div>
+          <div class="grid grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4 gap-3">${THEMES.map(t => themeSwatch(t, (s.theme || 'light') === t.id)).join('')}</div>${themePalette(s)}</div>
       </div>
       <div class="card p-6">${sec('general', 'tune', 'Общее', 'Погода и запуск')}
         ${row('Город для погоды', `<button class="btn-ghost" data-act="weather-loc">${ic(s.geoAuto === false ? 'location_on' : 'near_me', 'text-[18px]')}${s.geoAuto === false && s.loc ? esc(s.loc.name) : 'Автоматически'}</button>`, 'Можно выбрать любой город мира или определять автоматически')}
@@ -245,22 +245,25 @@ act('set-wipe', async () => {
 });
 
 // ---------- палитра «Жидкого стекла» ----------
-function glassPalette(s) {
-  if (s.theme !== 'aurora' && s.theme !== 'liquid') return '';
-  const h = Number.isFinite(+s.glassHue) && s.glassHue != null ? +s.glassHue : GLASS_DEFAULT_HUE;
-  const dots = GLASS_PRESETS.map(p => `<button class="w-9 h-9 rounded-full border-2 transition hover:scale-110 ${Math.abs(p.h - h) < 4 ? 'border-ink' : 'border-white/40'}" style="background:linear-gradient(135deg,hsl(${p.h} 90% 66%),hsl(${p.h - 30} 85% 52%))" title="${p.n}" data-act="glass-hue" data-v="${p.h}"></button>`).join('');
+function themePalette(s) {
+  const spectrum = s.theme === 'spectrum';
+  if (!spectrum && s.theme !== 'aurora' && s.theme !== 'liquid') return '';
+  const h = spectrum ? spectrumHue(s.spectrumHue) : Number.isFinite(+s.glassHue) && s.glassHue != null ? +s.glassHue : GLASS_DEFAULT_HUE;
+  const dots = spectrum ? SPECTRUM_PRESETS.map(p => `<button class="spectrum-preset" title="${p.n}" aria-label="${p.n}" aria-pressed="${Math.abs(p.h - h) < 4}" data-act="glass-hue" data-v="${p.h}"><span class="spectrum-preset-dot" style="background:rgb(${spectrumPalette(p.h)['--primary-c']});color:rgb(${spectrumPalette(p.h)['--primary']})">${ic('check','!text-[20px]')}</span><span>${p.n}</span></button>`).join('') : GLASS_PRESETS.map(p => `<button class="w-9 h-9 rounded-full border-2 transition hover:scale-110 ${Math.abs(p.h - h) < 4 ? 'border-ink' : 'border-white/40'}" style="background:linear-gradient(135deg,hsl(${p.h} 90% 66%),hsl(${p.h - 30} 85% 52%))" title="${p.n}" aria-label="${p.n}" aria-pressed="${Math.abs(p.h - h) < 4}" data-act="glass-hue" data-v="${p.h}"></button>`).join('');
   return `<div class="mt-5 rounded-xl border border-line p-4">
-    <div class="flex items-center justify-between mb-3"><div><div class="text-body font-semibold">Цвет стекла</div><div class="text-label text-muted">Выберите готовый или проведите по палитре — оттенок применится сразу</div></div>
-      <span class="w-9 h-9 rounded-full" id="glass-now" style="background:linear-gradient(135deg,hsl(${h} 90% 66%),hsl(${h - 30} 85% 52%));box-shadow:0 6px 18px -6px hsl(${h} 90% 60%)"></span></div>
+    <div class="flex items-center justify-between mb-3"><div><div class="text-body font-semibold">${spectrum ? "Цветовая схема Спектра" : "Цвет стекла"}</div><div class="text-label text-muted">Выберите готовый или проведите по палитре — оттенок применится сразу</div></div>
+      <span class="w-9 h-9 rounded-full" id="glass-now" style="background:${spectrum ? `rgb(${spectrumPalette(h)['--primary']})` : `linear-gradient(135deg,hsl(${h} 90% 66%),hsl(${h - 30} 85% 52%))`};box-shadow:0 6px 18px -6px hsl(${h} 90% 60%)"></span></div>
     <div class="flex flex-wrap items-center gap-2 mb-3">${dots}</div>
     <input type="range" min="0" max="359" value="${h}" class="glass-hue" data-input="glass-hue-live" data-change="glass-hue-save" aria-label="Оттенок">
   </div>`;
 }
 const setHue = (h, save) => {
   const s = S.settings();
-  applyGlass(s.theme, h);
-  const now = document.getElementById('glass-now'); if (now) { now.style.background = `linear-gradient(135deg,hsl(${h} 90% 66%),hsl(${h - 30} 85% 52%))`; now.style.boxShadow = `0 6px 18px -6px hsl(${h} 90% 60%)`; }
-  if (save) { s.glassHue = h; S.put('settings', s); }
+  if (s.theme === 'spectrum') { h = spectrumHue(h); applySpectrum(s.theme, h); }
+  else applyGlass(s.theme, h);
+  const now = document.getElementById('glass-now'); if (now) { now.style.background = s.theme === 'spectrum' ? `rgb(${spectrumPalette(h)['--primary']})` : `linear-gradient(135deg,hsl(${h} 90% 66%),hsl(${h - 30} 85% 52%))`; now.style.boxShadow = `0 6px 18px -6px hsl(${h} 90% 60%)`; }
+  if (s.theme === 'spectrum') document.querySelectorAll('.spectrum-preset').forEach(button => button.setAttribute('aria-pressed', String(Math.abs(+button.dataset.v - h) < 4)));
+  if (save) { s[s.theme === 'spectrum' ? 'spectrumHue' : 'glassHue'] = h; S.put('settings', s); }
 };
 act('glass-hue', (el) => setHue(+el.dataset.v, true));
 act('glass-hue-live', (el) => setHue(+el.value, false));

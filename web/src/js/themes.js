@@ -7,6 +7,7 @@ export const THEMES = [
   { id: 'kawaii', name: 'Хэлоу, Ника!', icon: 'pets', sw: ['#FFF6F9', '#FFD3E1', '#E83E6C', '#6B2D42'] },
   { id: 'tiffany', name: 'Бирюза', icon: 'diamond', sw: ['#FFFFFF', '#E2F5F3', '#0ABAB5', '#0C1E1D'] },
   { id: 'animation', name: 'Animation', icon: 'local_florist', sw: ['#272e45', '#e9b6aa', '#8eb69d', '#c6b9e8'] },
+  { id: 'spectrum', name: 'Спектр', icon: 'palette', sw: ['#edf3fb', '#ffffff', '#315bb5', '#1b263b'] },
   { id: 'atlas', name: 'Атлас', icon: 'explore', sw: ['#192946', '#F6EEDC', '#557FC4', '#DDA587'] },
   { id: 'oldmoney', name: 'Old Money', icon: 'local_library', sw: ['#F5F0E8', '#2F4A3A', '#B8955A', '#2B2620'] },
 ];
@@ -48,4 +49,36 @@ export function applyGlass(theme, hue) {
   for (const [k, [a, b, c]] of Object.entries(P)) st.setProperty(k, hslRgb(a, b, c));
   // цвет «стеклянных» градиентов в CSS берётся из --gh; для шапки и браузера
   try { localStorage.setItem('ritm-gh', String(h)); } catch (e) { }
+}
+
+// «Спектр»: самостоятельная светлая тема с собственной палитрой.
+// RGB-токены используются существующими компонентами на всех экранах.
+export const SPECTRUM_DEFAULT_HUE = 220;
+export const SPECTRUM_PRESETS = [
+  { h: 220, n: 'Океан' }, { h: 178, n: 'Бирюза' }, { h: 150, n: 'Изумруд' },
+  { h: 262, n: 'Сирень' }, { h: 322, n: 'Роза' }, { h: 12, n: 'Коралл' }, { h: 38, n: 'Янтарь' },
+];
+export function spectrumHue(hue) {
+  return hue != null && hue !== '' && Number.isFinite(+hue) ? ((+hue % 360) + 360) % 360 : SPECTRUM_DEFAULT_HUE;
+}
+function relativeLuminance(rgb) {
+  return rgb.split(' ').map(Number).map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+    .reduce((sum, v, i) => sum + v * [.2126, .7152, .0722][i], 0);
+}
+export function spectrumPalette(hue) {
+  const h = spectrumHue(hue);
+  // Keep white button labels legible even at bright yellow/green hues.
+  let light = 37;
+  while (light > 20 && relativeLuminance(hslRgb(h, 65, light)) > .175) light--;
+  const tone = {
+    '--surface': [h, 48, 95], '--card': [h, 20, 99], '--sidebar': [h, 34, 97], '--subtle': [h, 43, 93],
+    '--ink': [h, 29, 15], '--muted': [h, 15, 39], '--outline': [h, 22, 59], '--line': [h, 27, 87],
+    '--primary': [h, 65, light], '--on-primary-c': [h, 63, 22], '--primary-c': [h, 70, 90],
+  };
+  return Object.fromEntries(Object.entries(tone).map(([key, args]) => [key, hslRgb(...args)]));
+}
+export function applySpectrum(theme, hue) {
+  if (theme !== 'spectrum') return; // applyGlass already clears the previous inline color tokens.
+  const st = document.documentElement.style;
+  for (const [key, color] of Object.entries(spectrumPalette(hue))) st.setProperty(key, color);
 }

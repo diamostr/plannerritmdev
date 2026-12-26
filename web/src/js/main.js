@@ -5,7 +5,7 @@ import * as timer from './timer.js';
 import * as AI from './ai.js';
 import { bunny } from './mascot.js';
 import { avatar, refresh as refreshProfile } from './profile.js';
-import { THEMES, themeOf, applyGlass } from './themes.js';
+import { THEMES, themeOf, applyGlass, applySpectrum } from './themes.js';
 import { applyAnimationPhase } from './animation-theme.js';
 import { isTouch } from './touch.js';
 import { checkHabitReminders } from './reminders.js';
@@ -46,6 +46,7 @@ function applyTheme() {
   if (t === 'aurora' || t === 'animation') document.documentElement.classList.add('dark');
   applyAnimationPhase(document.documentElement, t, S.settings().animationMode);
   applyGlass(t, S.settings().glassHue);
+  applySpectrum(t, S.settings().spectrumHue);
   try { localStorage.setItem('ritm-theme', t); } catch (e) { }
   setTimeout(syncBars, 60);
 }
@@ -72,12 +73,13 @@ function logoGlyph(t) {
   if (t === 'aurora' || t === 'liquid') return ic('auto_awesome', 'text-[20px]', true);
   if (t === 'tiffany') return ic('diamond', 'text-[20px]');
   if (t === 'atlas') return ic('explore', 'text-[20px]');
+  if (t === 'spectrum') return ic('palette', 'text-[20px]');
   if (t === 'oldmoney') return '<span class="font-serif-om text-[19px] leading-none">Р</span>';
   return ic('eco', 'text-[20px]', true);
 }
 function logo(t, size) {
   if (t === 'kawaii') return `<span class="logo-bunny">${bunny('happy', size)}</span>`;
-  return `<span class="logo-mark w-8 h-8 rounded bg-primary-c text-on-primary-c inline-flex items-center justify-center">${t === 'aurora' || t === 'liquid' ? ic('auto_awesome', 'text-[18px]', true) : t === 'tiffany' ? ic('diamond', 'text-[18px]') : t === 'atlas' ? ic('explore', 'text-[18px]') : t === 'oldmoney' ? '<span class="font-serif-om text-[18px] leading-none">Р</span>' : ic('eco', 'text-[18px]', true)}</span>`;
+  return `<span class="logo-mark w-8 h-8 rounded bg-primary-c text-on-primary-c inline-flex items-center justify-center">${t === 'aurora' || t === 'liquid' ? ic('auto_awesome', 'text-[18px]', true) : t === 'tiffany' ? ic('diamond', 'text-[18px]') : t === 'atlas' ? ic('explore', 'text-[18px]') : t === 'spectrum' ? ic('palette', 'text-[18px]') : t === 'oldmoney' ? '<span class="font-serif-om text-[18px] leading-none">Р</span>' : ic('eco', 'text-[18px]', true)}</span>`;
 }
 const KAWAII_LINES = ['Мяу! Ты молодец ♡', 'Мур… не забывай отдыхать', 'Выпей водички, мяу 💧', 'Маленький шаг — тоже шаг 🐾', 'Я в тебя верю, мур!', 'Улыбнись ♡', 'Потянись, как котик 🐾'];
 act('theme', (el) => { const s = S.settings(); s.theme = el.dataset.v; S.put('settings', s); applyTheme(); refreshProfile(); });

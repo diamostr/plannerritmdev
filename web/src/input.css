@@ -799,3 +799,55 @@ html.atlas{--surface:244 244 240;--card:255 254 250;--sidebar:255 254 250;--subt
 .atlas .atlas-track{width:100%;max-height:220px}
 @container(max-width:650px){.atlas .atlas-sport-hero{grid-template-columns:1fr;padding:18px}.atlas .atlas-track{max-height:170px}.atlas .atlas-sport-hero h2{font-size:28px}}
 @media(max-width:759px){.atlas.touch body{min-width:0}.atlas.touch #app header{padding-left:10px;padding-right:10px;gap:5px}.atlas.touch #app header h1{font-size:17px}.atlas.touch #app header>div:last-child{gap:2px}.atlas.touch #app header .icon-btn{min-width:32px;min-height:36px;width:32px;height:36px}.atlas.touch .atlas-note-btn{min-height:42px}}
+
+/* Спектр — independent, calm, color-led desktop/tablet design. */
+.spectrum{
+  --surface:236 242 248;--card:252 253 253;--sidebar:245 247 250;--subtle:230 235 245;
+  --ink:27 36 49;--muted:85 95 114;--outline:129 145 173;--line:213 220 231;
+  --primary:33 74 156;--primary-c:212 224 247;--on-primary-c:21 44 91;--on-primary:255 255 255;
+  color-scheme:light;
+}
+.spectrum body{
+  font-family:-apple-system,BlinkMacSystemFont,'Manrope',system-ui,sans-serif;
+  background:radial-gradient(ellipse at 80% 0%,rgb(var(--primary-c)/.7),transparent 55%),rgb(var(--surface));
+}
+.spectrum aside{background:rgb(var(--sidebar)/.96);border-right:1px solid rgb(var(--line))}
+.spectrum header.sticky{background:rgb(var(--surface)/.94);border-bottom:1px solid rgb(var(--line))}
+.spectrum .card{border-radius:20px;border:1px solid rgb(var(--line));box-shadow:0 2px 6px rgb(var(--ink)/.035),0 10px 30px -16px rgb(var(--ink)/.16)}
+.spectrum .nav-item{border-radius:12px}
+.spectrum .nav-item.on{background:rgb(var(--primary-c));color:rgb(var(--on-primary-c));border-color:transparent;box-shadow:none}
+.spectrum .nav-item.on .ms{color:rgb(var(--primary))}
+.spectrum .logo-mark{border-radius:11px}
+.spectrum .btn-primary{border-radius:11px;box-shadow:0 2px 5px rgb(var(--primary)/.15)}
+.spectrum .btn-ghost,.spectrum .btn-text{border-radius:11px}
+.spectrum .inp{border-radius:11px;background:rgb(var(--subtle)/.75)}
+.spectrum .seg{border-radius:12px}
+.spectrum .seg>button.on{border-radius:8px;box-shadow:0 1px 4px rgb(var(--ink)/.08)}
+.spectrum .today-strip{background:linear-gradient(112deg,rgb(var(--primary-c)),rgb(var(--card)) 78%);padding-block:22px}
+.spectrum .today-strip h2{font-size:clamp(20px,2.2vw,28px);line-height:1.2;letter-spacing:-.04em;color:rgb(var(--on-primary-c))}
+.spectrum .today-strip .text-muted{color:rgb(var(--muted))}
+.spectrum .chk{border-radius:7px}
+.spectrum .menu{border-radius:14px}
+.spectrum :focus-visible{outline:2px solid rgb(var(--primary));outline-offset:2px}
+.spectrum ::selection{background:rgb(var(--primary-c));color:rgb(var(--on-primary-c))}
+@media(prefers-reduced-motion:reduce){.spectrum .fade-in,.spectrum .slide-in{animation:none}}
+@media(max-width:759px){
+  .spectrum.touch body{min-width:0}
+  .spectrum.touch #app header{padding-inline:8px;gap:3px}
+  .spectrum.touch #app header h1{font-size:17px}
+  .spectrum.touch #app header>div:last-child{gap:2px}
+  .spectrum.touch #app header .icon-btn{min-width:30px;width:30px;min-height:38px}
+  .spectrum.touch #app header [data-act=create-menu]{padding-inline:9px!important}
+  .spectrum.touch #main>div:has(>.today-strip){padding:12px;gap:12px}
+  .spectrum.touch .today-strip{padding:16px;gap:8px}
+  .spectrum.touch .today-strip>div:first-child{flex:1 1 100%}
+  .spectrum.touch .today-strip>div:first-child h2{white-space:normal}
+  .spectrum.touch .today-strip [data-act=today-mood]{width:30px}
+}
+
+.spectrum .spectrum-preset{display:grid;justify-items:center;gap:5px;padding:5px 6px;border:1px solid transparent;border-radius:12px;font-size:12px;color:rgb(var(--muted));min-width:58px}
+.spectrum .spectrum-preset-dot{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:2px solid currentColor}
+.spectrum .spectrum-preset-dot .ms{visibility:hidden}
+.spectrum .spectrum-preset[aria-pressed=true]{background:rgb(var(--subtle));border-color:rgb(var(--line));color:rgb(var(--ink))}
+.spectrum .spectrum-preset[aria-pressed=true] .ms{visibility:visible}
+.spectrum .spectrum-preset:hover{background:rgb(var(--subtle))}
